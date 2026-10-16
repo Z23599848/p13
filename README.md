@@ -1,25 +1,66 @@
-# Orbital Stick Mission Planner
+# p13 — Orbital Stick Mission Planner
 
-This project is an  iteration of the falling stick physics simulator, scaled up to represent an Earth-scale orbital delivery mission.
+An experimental rocket-flight simulator with a browser-based 3D globe, live telemetry and CSV flight logs.
 
-## Features
-- **Spherical ECEF Physics Backend**: The physics engine runs purely in NumPy, detached from rendering code. It computes 6-DOF coordinate integration and spherical targeting, exporting telemetry over a high-speed WebSocket at 20Hz.
-- **MapLibre GL JS Visualization**: The web visualizer is a modern browser frontend that connects via WebSockets. It uses `MapLibre` to render a global orthographic-style 3D map, tracking the trailing flightpath with a glowing line and the stick position with a marker.
-- **Multi-Phase State Machine**: The rocket attempts a full sub-orbital hop:
-  1. `ASCENT`: Fires thrusters and tilts to navigate to the target coordinates.
-  2. `COAST`: Ascends ballistically through the atmosphere.
-  3. `DEPLOY`: At apogee/target, dispenses a mock satellite payload.
-  4. `DESCENT`: Falls back towards the landing zone. 
-  5. `LANDING`: Performs a suicide burn, guiding the stick vertically onto the target spot.
+The project extends a falling-stick simulation into a simplified Earth-scale launch, payload-deployment and landing scenario. It is an educational prototype for exploring physics, guidance and visualisation; it has not been validated for aerospace engineering or real flight operations.
 
-## Running the Simulator
-To execute the Web Application:
+![Mission setup controls beside the CesiumJS globe](docs/images/simulator.png)
+
+*The application in its initial standby state, before ignition.*
+
+## What it does
+
+- Simulates motion and attitude in Earth-centred Cartesian coordinates using NumPy and SciPy.
+- Progresses through ascent, coast, payload deployment, descent and landing phases.
+- Streams telemetry from a FastAPI backend to the browser over a WebSocket, targeting 20 updates per second.
+- Displays the vehicle and flight path on a **CesiumJS** globe.
+- Writes separate vehicle-state and mission-telemetry CSV files to `logs/`.
+
+## Run locally
+
+Use Python 3 and run commands from the repository root. A virtual environment keeps the simulator's dependencies separate from other projects.
+
 ```bash
-pip install fastapi uvicorn websockets numpy
-python3 server.py
+python -m venv .venv
 ```
 
-Then, open your web browser and navigate to:
-[http://localhost:8000](http://localhost:8000)
+Activate it on Windows:
 
-Fill in the mission parameters on the left sidebar and click "IGNITION" to track your spacecraft across the globe!
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Or on macOS / Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Install dependencies and start the application:
+
+```bash
+python -m pip install fastapi uvicorn websockets numpy scipy
+python server.py
+```
+
+Open [localhost:8000](http://localhost:8000), enter launch, payload and landing coordinates, then select **IGNITION**. The interface displays the mission phase and flight telemetry while the simulation runs.
+
+The browser loads CesiumJS, styling and globe imagery from external services, so an internet connection is needed for the full visual interface.
+
+## Project structure
+
+| Path | Purpose |
+| --- | --- |
+| [`physics.py`](physics.py) | Simulation state, coordinate conversion, forces, attitude and mission guidance |
+| [`server.py`](server.py) | FastAPI application, static assets and WebSocket telemetry |
+| [`web/`](web/) | Browser interface and CesiumJS visualisation |
+| [`logs/`](logs/) | CSV flight-state and diagnostic telemetry output |
+| [`falling_stick.py`](falling_stick.py) | Earlier standalone falling-stick simulator |
+
+## Model and limitations
+
+The model uses a spherical Earth, hard-coded vehicle constants and simplified guidance and environmental assumptions. Mission outcomes depend on the selected inputs; the interface does not guarantee a successful deployment or landing.
+
+The backend advances the model in 0.05-second steps and currently performs two simulation steps per telemetry update. This makes simulated time advance faster than wall-clock time.
+
+The server is a local development prototype. There is no published numerical validation or benchmark suite establishing physical accuracy.
