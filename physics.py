@@ -67,6 +67,10 @@ class Phase:
         names = ["ASCENT", "COAST_TO_DEPLOY", "DEPLOY", "COAST_DOWN", "LANDING", "LANDED"]
         return names[phase] if 0 <= phase < len(names) else "UNKNOWN"
 
+class SimulationModelError(ValueError):
+    """The experimental model cannot produce valid display telemetry."""
+
+
 class RocketSimulation:
     def __init__(self, config, log_dir="logs"):
         self.config = config
@@ -130,6 +134,13 @@ class RocketSimulation:
             "force_drag_x", "force_drag_y", "force_drag_z",
             "target_att_x", "target_att_y", "target_att_z"
         ])
+        # Make header-only failed runs visible and independently inspectable.
+        try:
+            self.state_file.flush()
+            self.telemetry_file.flush()
+        except OSError:
+            self.close()
+            raise
 
     def get_inertia(self):
         """Dynamic moments of inertia based on current mass."""
@@ -138,8 +149,24 @@ class RocketSimulation:
         izz = idx
         return idx, iyy, izz
 
+    def display_orientation(self):
+        """Reject invalid orientation data; never repair the flight model here."""
+        matrix = self.R_world_body
+        if (matrix.shape != (3, 3) or not np.isfinite(matrix).all()
+                or np.linalg.det(matrix) <= 0):
+            raise SimulationModelError(
+                "The experimental model produced an invalid orientation frame."
+            )
+        try:
+            return Rotation.from_matrix(matrix)
+        except ValueError as exc:
+            raise SimulationModelError(
+                "The experimental model produced an invalid orientation frame."
+            ) from exc
+
     def step(self):
         """Advances the simulation by one timestep and returns telemetry."""
+        self.display_orientation()
         if self.current_phase == Phase.LANDED:
             return self._get_telemetry()
 
@@ -331,7 +358,7 @@ class RocketSimulation:
 
         # --- Handle Logging ---
         lat, lon, log_alt = ecef_to_latlon(self.pos)
-        rot = Rotation.from_matrix(self.R_world_body)
+        rot = self.display_orientation()
         q = rot.as_quat() # [x, y, z, w]
         
         # 1. Write Flight State
@@ -384,7 +411,7 @@ class RocketSimulation:
         lat, lon, alt = ecef_to_latlon(self.pos)
         
         # Scipy quaternion format is [x, y, z, w]
-        rot = Rotation.from_matrix(self.R_world_body)
+        rot = self.display_orientation()
         quat = rot.as_quat().tolist()
         
         return {

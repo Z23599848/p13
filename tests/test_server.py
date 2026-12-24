@@ -1,5 +1,7 @@
 import json
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import server
@@ -14,6 +16,9 @@ class FakeSimulation:
         self.closed = False
         self.steps = 0
         self.instances.append(self)
+
+    def display_orientation(self):
+        return None
 
     def step(self):
         self.steps += 1
@@ -38,6 +43,26 @@ class ServerTests(unittest.TestCase):
             ws.send_text("{}")
             self.assertEqual(ws.receive_json()["status"], "invalid")
         self.assertEqual(server.active, 0)
+
+    def test_real_model_error_and_cleanup(self):
+        original = server.RocketSimulation
+        instances = []
+        with tempfile.TemporaryDirectory() as d:
+            def create(config, log_dir):
+                sim = original(config, log_dir=d)
+                instances.append(sim)
+                return sim
+            with patch.object(server, "RocketSimulation", create):
+                with self.client.websocket_connect("/ws") as ws:
+                    ws.send_text(json.dumps(CONFIG))
+                    response = ws.receive_json()
+                    self.assertEqual(response["status"], "error")
+                    self.assertIn("invalid model orientation", response["message"])
+            self.assertEqual(server.active, 0)
+            self.assertEqual(len(instances), 1)
+            self.assertIsNone(instances[0].state_file)
+            self.assertIsNone(instances[0].telemetry_file)
+            self.assertEqual(len(Path(instances[0].state_path).read_text().splitlines()), 1)
 
     def test_step_limit(self):
         with patch.object(server, "RocketSimulation", FakeSimulation), patch.object(server, "MAX_STEPS", 2):

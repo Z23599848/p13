@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from mission import MissionInputError, parse_config
-from physics import Phase, RocketSimulation
+from physics import Phase, RocketSimulation, SimulationModelError
 
 ROOT = Path(__file__).resolve().parent
 MAX_ACTIVE = 2
@@ -71,6 +71,7 @@ async def websocket_endpoint(websocket: WebSocket):
         raw = await asyncio.wait_for(websocket.receive_text(), INITIAL_TIMEOUT)
         config = parse_config(raw)
         sim = RocketSimulation(config, log_dir=ROOT / "logs")
+        sim.display_orientation()
         await finish(websocket, "running", "Educational simulation started.")
         receiver = asyncio.create_task(websocket.receive_text())
         steps = 0
@@ -101,6 +102,12 @@ async def websocket_endpoint(websocket: WebSocket):
         await finish(websocket, "timeout", "No mission configuration received.")
     except MissionInputError as exc:
         await finish(websocket, "invalid", str(exc))
+    except SimulationModelError as exc:
+        LOG.warning("Experimental model rejected: %s", exc)
+        with suppress(WebSocketDisconnect, RuntimeError, OSError):
+            await finish(websocket, "error",
+                         "Simulation unavailable: invalid model orientation. "
+                         "The experimental flight model requires independent validation.")
     except Exception:
         LOG.exception("Simulation failed")
         with suppress(WebSocketDisconnect, RuntimeError, OSError):

@@ -63,6 +63,16 @@ The browser loads CesiumJS and globe imagery from external services. The dashboa
 
 ## Model and limitations
 
+**Known model blocker:** the legacy initial orientation frame is invalid. Current
+SciPy versions reject it; older versions could silently convert it. The service
+now rejects the invalid frame consistently before starting a simulation, reports
+an explicit error, and releases its resources. Live simulation remains blocked
+until the underlying experimental model has been independently validated.
+The software regression tests use synthetic display data where appropriate and
+also verify the real model rejection. Passing CI is not evidence of a functioning
+or physically accurate flight model.
+
+
 The model uses a spherical Earth, hard-coded vehicle constants and simplified guidance and environmental assumptions. Mission outcomes depend on the selected inputs; the interface does not guarantee a successful deployment or landing.
 
 The backend advances the model in 0.05-second steps and currently performs two simulation steps per telemetry update. This makes simulated time advance faster than wall-clock time.

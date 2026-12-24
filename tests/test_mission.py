@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from mission import BOUNDS, MissionInputError, parse_config
-from physics import RocketSimulation
+from physics import RocketSimulation, SimulationModelError
 from server import finite_telemetry
 
 CONFIG = dict(launch_lat=0, launch_lon=0, payload_alt=400000,
@@ -41,15 +41,33 @@ class ContractTests(unittest.TestCase):
             try:
                 self.assertNotEqual(a.state_path, b.state_path)
                 self.assertNotEqual(a.telemetry_path, b.telemetry_path)
-                for _ in range(5):
-                    finite_telemetry(a.step())
+                # Logging is a separate contract, not a physics-accuracy test.
+                # Write synthetic display records without advancing the model.
+                for i in range(5):
+                    a.state_writer.writerow([i, "SYNTHETIC", *([0] * 11)])
+                a.state_file.flush()
                 self.assertEqual(len(Path(a.state_path).read_text().splitlines()), 6)
+                self.assertEqual(len(Path(b.state_path).read_text().splitlines()), 1)
             finally:
                 a.close()
                 b.close()
                 a.close()
             self.assertIsNone(a.state_file)
             self.assertIsNone(b.telemetry_file)
+
+    def test_legacy_invalid_orientation_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            sim = RocketSimulation(CONFIG, log_dir=d)
+            try:
+                # Preserve the actual CI failure as an explicit model regression.
+                # Do not silently coerce the frame, even on older SciPy.
+                with self.assertRaisesRegex(SimulationModelError, "invalid orientation"):
+                    sim.step()
+                self.assertEqual(sim.t, 0.0)
+            finally:
+                sim.close()
+            self.assertEqual(len(Path(sim.state_path).read_text().splitlines()), 1)
+            self.assertIsNone(sim.state_file)
 
     def test_nonfinite_output(self):
         with self.assertRaises(ValueError):
