@@ -1,0 +1,84 @@
+import json
+import unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+import server
+from test_mission import CONFIG
+
+
+class FakeSimulation:
+    instances = []
+
+    def __init__(self, config, log_dir):
+        self.current_phase = 0
+        self.closed = False
+        self.steps = 0
+        self.instances.append(self)
+
+    def step(self):
+        self.steps += 1
+        return dict(time=self.steps * 0.05, lat=0, lon=0, alt=50,
+                    velocity=0, phase="ASCENT", quaternion=[0, 0, 0, 1])
+
+    def close(self):
+        self.closed = True
+
+
+class ServerTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(server.app)
+        FakeSimulation.instances.clear()
+
+    def test_health_and_home(self):
+        self.assertEqual(self.client.get("/health").json()["status"], "ok")
+        self.assertEqual(self.client.get("/").status_code, 200)
+
+    def test_invalid_input(self):
+        with self.client.websocket_connect("/ws") as ws:
+            ws.send_text("{}")
+            self.assertEqual(ws.receive_json()["status"], "invalid")
+        self.assertEqual(server.active, 0)
+
+    def test_step_limit(self):
+        with patch.object(server, "RocketSimulation", FakeSimulation), patch.object(server, "MAX_STEPS", 2):
+            with self.client.websocket_connect("/ws") as ws:
+                ws.send_text(json.dumps(CONFIG))
+                self.assertEqual(ws.receive_json()["status"], "running")
+                self.assertEqual(ws.receive_json()["type"], "telemetry")
+                self.assertEqual(ws.receive_json()["status"], "limit")
+        self.assertTrue(FakeSimulation.instances[-1].closed)
+        self.assertEqual(server.active, 0)
+
+    def test_cancel(self):
+        with patch.object(server, "RocketSimulation", FakeSimulation):
+            with self.client.websocket_connect("/ws") as ws:
+                ws.send_text(json.dumps(CONFIG))
+                self.assertEqual(ws.receive_json()["status"], "running")
+                ws.send_text("stop")
+                for _ in range(10):
+                    data = ws.receive_json()
+                    if data["type"] == "status":
+                        self.assertEqual(data["status"], "cancelled")
+                        break
+                else:
+                    self.fail("No cancellation status")
+        self.assertTrue(FakeSimulation.instances[-1].closed)
+
+    def test_disconnect_cleanup(self):
+        with patch.object(server, "RocketSimulation", FakeSimulation):
+            with self.client.websocket_connect("/ws") as ws:
+                ws.send_text(json.dumps(CONFIG))
+                self.assertEqual(ws.receive_json()["status"], "running")
+        self.assertTrue(FakeSimulation.instances[-1].closed)
+        self.assertEqual(server.active, 0)
+
+    def test_foreign_origin(self):
+        from starlette.websockets import WebSocketDisconnect
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/ws", headers={"origin": "https://example.com"}):
+                pass
+
+    def test_busy(self):
+        with patch.object(server, "MAX_ACTIVE", 0):
+            with self.client.websocket_connect("/ws") as ws:
+                self.assertEqual(ws.receive_json()["status"], "busy")

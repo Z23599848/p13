@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+
+# New simulation output; historical tracked logs are unchanged.
+/logs/
+.pytest_cache/
+.coverage

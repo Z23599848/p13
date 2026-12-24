@@ -14,7 +14,9 @@ The project extends a falling-stick simulation into a simplified Earth-scale lau
 - Progresses through ascent, coast, payload deployment, descent and landing phases.
 - Streams telemetry from a FastAPI backend to the browser over a WebSocket, targeting 20 updates per second.
 - Displays the vehicle and flight path on a **CesiumJS** globe.
-- Writes separate vehicle-state and mission-telemetry CSV files to `logs/`.
+- Writes separate vehicle-state and mission-telemetry CSV files to `logs/`, with unique per-run names.
+- Provides a responsive dashboard, explicit start/stop controls, bounded telemetry history and CSV export.
+- Validates mission messages and reports cancellation, errors, resource limits and terminal states separately.
 
 ## Run locally
 
@@ -39,20 +41,22 @@ source .venv/bin/activate
 Install dependencies and start the application:
 
 ```bash
-python -m pip install fastapi uvicorn websockets numpy scipy
+python -m pip install -r requirements.txt
 python server.py
 ```
 
-Open [localhost:8000](http://localhost:8000), enter launch, payload and landing coordinates, then select **IGNITION**. The interface displays the mission phase and flight telemetry while the simulation runs.
+Open [localhost:8000](http://localhost:8000), enter launch, payload and landing coordinates, then select **Start simulation**. The interface displays the model phase and telemetry; **Stop** cancels the run. The CSV export contains up to 6,000 displayed samples.
 
-The browser loads CesiumJS, styling and globe imagery from external services, so an internet connection is needed for the full visual interface.
+The browser loads CesiumJS and globe imagery from external services. The dashboard styling is local; if the globe cannot initialise, numerical telemetry and CSV export remain available. The screenshot above depicts the earlier interface.
 
 ## Project structure
 
 | Path | Purpose |
 | --- | --- |
 | [`physics.py`](physics.py) | Simulation state, coordinate conversion, forces, attitude and mission guidance |
-| [`server.py`](server.py) | FastAPI application, static assets and WebSocket telemetry |
+| [`server.py`](server.py) | Bounded local FastAPI service, cancellation and WebSocket telemetry |
+| [`mission.py`](mission.py) | Strict input validation |
+| [`tests/`](tests/) | Python and JavaScript regression tests |
 | [`web/`](web/) | Browser interface and CesiumJS visualisation |
 | [`logs/`](logs/) | CSV flight-state and diagnostic telemetry output |
 | [`falling_stick.py`](falling_stick.py) | Earlier standalone falling-stick simulator |
@@ -63,4 +67,19 @@ The model uses a spherical Earth, hard-coded vehicle constants and simplified gu
 
 The backend advances the model in 0.05-second steps and currently performs two simulation steps per telemetry update. This makes simulated time advance faster than wall-clock time.
 
-The server is a local development prototype. There is no published numerical validation or benchmark suite establishing physical accuracy.
+The server is a local development prototype. There is no published numerical validation or benchmark suite establishing physical accuracy. The legacy physics engine uses the phase label LANDED for terminal ground contact as well as its nominal landing condition; it is not evidence of a successful landing. This release deliberately does not alter the guidance or force model.
+
+## Reliability and testing
+
+The default server binds to 127.0.0.1:8000. It accepts one mission per WebSocket connection, limits concurrent missions to two per process and limits each run to 12,000 simulation steps (600 simulated seconds). Initial configuration has a 30-second timeout. Browser origins are restricted to the documented localhost URLs; this is not an authentication mechanism or a public deployment design. New CSV logs are ignored by Git; previously tracked historical logs are unchanged. Periodically archive or remove old local logs to manage disk use.
+
+Run the regression checks with Python 3.10+ and Node.js 18+:
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+node --check web/app.js
+node --test tests/browser.test.cjs
+```
+
+GitHub Actions runs the checks on Python 3.10 and 3.12. These checks establish transport, validation, logging and UI data-contract behaviour, not aerospace accuracy. See [the WebSocket contract](docs/protocol.md) for message formats.
