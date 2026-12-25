@@ -14,7 +14,7 @@ with any external standard.
 | SW-05 | Strict bounded CSV parsing, malformed input rejected | tests/replay.test.cjs | CI |
 | SW-06 | Bound the rendered archive to 50 rows, preserve order | pageFor tests | CI plus browser review |
 | SW-07 | Keyboard and screen-reader access, responsive layout | semantic controls and manual checks | manual verification pending |
-| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, pip freeze and machine-readable pip list artifacts | CI inventory; lockfiles, formal SBOM and licence audit pending |
+| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | CI inventory; lockfiles, formal SBOM and licence audit pending |
 | SW-09 | Deployment security and operations | SECURITY.md and threat review | external deployment not approved |
 | MODEL-01 | Independent physical model validation | specialist validation evidence | blocked; no operational use |
 
@@ -48,3 +48,36 @@ valid local CSV import, malformed-file rejection, CSP blocking fetch,
 and no horizontal document overflow at a 390-pixel viewport.
 This was a smoke check, not full cross-browser, accessibility, or security
 certification. The service and isolated browser were stopped after the test.
+
+## Executable traceability and portable release
+
+The machine-readable registry in requirements.json links seven automated
+requirements to named Python and Node tests, explicitly records two
+manual review gates and one blocked model gate. Run python -m
+tools.traceability to check the references. This is not test execution,
+coverage or evidence of certification. The CI matrix performs the tests
+separately and retains the traceability report.
+
+The standalone archive ZIP uses only allowlisted assets, sorted members,
+fixed timestamps, stored (uncompressed) data and a canonical manifest.
+The verifier rejects unsupported members, duplicate names, incorrect
+file sizes and digests, missing files, malformed manifests and mismatched
+revision identifiers. A modified archive and rewritten manifest can be
+internally consistent: compare the complete archive SHA-256 against
+trusted build evidence. No signature or attestation is claimed.
+
+The CI archive-release job builds only after the test matrix succeeds,
+compares two builds and stores the verified artifact and checksum.
+The portable edition contains no legacy simulation or historical logs.
+
+## Portable edition verification (2026-12-25 UTC)
+
+The extended local suite passed 32 Python and 13 Node tests. The
+traceability check validated all 10 declared requirement references and
+retained two manual gates and one blocked model gate. Two archive builds
+with identical inputs and the same fixture revision were byte-identical.
+An isolated headless Chrome session opened the extracted index.html using
+file:// directly, loaded and cleared synthetic data, confirmed no link to
+the live service and checked the 390-pixel mobile viewport. These local
+checks are not a signed release, independent security review or proof of
+cross-browser conformance. CI will package the exact checked-out revision.

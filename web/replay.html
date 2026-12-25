@@ -9,10 +9,17 @@
   <script defer src="./replay.js"></script>
 </head>
 <body>
-  <header><a href="/">p13</a><span>Read-only archive</span></header>
+  <header><a href="/">p13</a><span>ARCHIVE / READ ONLY</span></header>
   <main>
+    <p class="eyebrow">P13 DATA LABORATORY</p>
     <h1>Telemetry archive</h1>
     <p>Inspect a previously exported dashboard CSV or use the synthetic demonstration. This viewer does not run a simulation, send commands, calculate guidance, or contact any external service.</p>
+    <div class="assurance" aria-label="Archive properties">
+      <div><span>DATA SOURCE</span><strong>Local recording</strong></div>
+      <div><span>CONNECTIVITY</span><strong>Offline</strong></div>
+      <div><span>CONTROL CHANNEL</span><strong>None</strong></div>
+      <div><span>VALIDATION</span><strong>Data format only</strong></div>
+    </div>
     <section aria-labelledby="load-heading">
       <h2 id="load-heading">Load a recording</h2>
       <label for="file">Dashboard CSV (maximum 1 MiB, 6,000 records)</label>

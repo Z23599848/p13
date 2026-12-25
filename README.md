@@ -60,6 +60,24 @@ and phase parsing, and 50-row pages. No uploads, external libraries, mapping,
 or control commands. Loaded values are not validated physical measurements.
 See [product quality gates](docs/product-quality.md) for the remaining gaps.
 
+## Portable archive release
+
+The archive has a separate, dependency-free distribution that excludes the
+legacy model, server, historical logs and all non-allowlisted files. Build and
+verify from a trusted clean checkout (Python 3.10+):
+
+```sh
+python -m tools.archive_release build --revision "$(git rev-parse HEAD)" --output dist/p13-archive.zip
+python -m tools.archive_release verify dist/p13-archive.zip --revision "$(git rev-parse HEAD)"
+```
+
+The revision argument records a caller-supplied identifier; it is not a
+signature. CI builds from its checked-out revision, checks byte-for-byte
+reproducibility and publishes the package, verification report and SHA-256
+checksum only after the test matrix succeeds. Compare the checksum with a
+trusted CI artifact before extracting to a new directory. This is an
+educational read-only distribution, not an operational vehicle system.
+
 ## Project structure
 
 | Path | Purpose |
@@ -98,6 +116,7 @@ Run the regression checks with Python 3.10+ and Node.js 18+:
 
 ```sh
 python -m pip install -r requirements-dev.txt
+python -m tools.traceability
 python -m unittest discover -s tests -v
 node --check web/app.js
 node --check web/replay.js
