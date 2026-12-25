@@ -49,7 +49,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(page.headers["x-frame-options"], "DENY")
         self.assertIn("connect-src 'none'", page.headers["content-security-policy"])
         self.assertIn("frame-ancestors 'none'", page.headers["content-security-policy"])
-        self.assertIn("Synthetic demo", page.text)
+        self.assertIn("synthetic demo", page.text.lower())
+        self.assertIn("Record inspector", page.text)
+        self.assertIn("Light theme", page.text)
         for path in ("replay.js", "replay.css"):
             self.assertEqual(self.client.get("/static/" + path).status_code, 200)
 

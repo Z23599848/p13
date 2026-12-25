@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
             html = z.read("index.html")
             self.assertNotIn(b'<a href="/">', html)
             self.assertIn(b"connect-src 'none'", html)
-            self.assertIn(b'Synthetic demo', html)
+            self.assertIn(b'synthetic demo', html.lower())
 
     def test_invalid_revision(self):
         for value in ("main", "A" * 40, "x" * 40, "", None):

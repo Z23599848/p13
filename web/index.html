@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>p13 | Educational mission simulator</title>
+  <title>p13 | Engineering laboratory</title>
   <link rel="stylesheet" href="/static/style.css">
   <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
   <script defer src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
   <script defer src="/static/app.js"></script>
 </head>
 <body>
-  <header><div><strong>p13</strong><span> / Mission laboratory</span></div><span class="tag">Educational prototype</span></header>
+  <header><div><strong>p13</strong><span> / Engineering laboratory</span></div><div class="header-actions"><a class="archive-link" href="/static/replay.html">Data laboratory</a><span class="tag">Model not validated</span></div></header>
   <main>
     <aside>
       <section aria-labelledby="setup-title">
-        <h1 id="setup-title">Mission configuration</h1>
+        <h1 id="setup-title">Legacy model</h1>
         <p class="muted">Simplified simulation only. Not for real flight planning. The legacy model is currently blocked by an invalid orientation frame.</p>
-        <p><a class="archive-link" href="/static/replay.html">Open read-only telemetry archive</a> — works with the synthetic demo even when the live model is unavailable.</p>
+        <div class="archive-promo"><span class="kicker">RECOMMENDED WORKSPACE</span><h2>Offline data laboratory</h2><p>Explore local recordings in the independent archive.</p><a class="archive-link" href="/static/replay.html">Open data laboratory</a></div>
         <form id="mission-form">
           <fieldset>
             <legend>Launch</legend>

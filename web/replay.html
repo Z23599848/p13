@@ -1,47 +1,85 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>p13 | Offline telemetry archive</title>
+  <title>p13 | Data laboratory</title>
   <link rel="stylesheet" href="./replay.css">
   <script defer src="./replay.js"></script>
 </head>
 <body>
-  <header><a href="/">p13</a><span>ARCHIVE / READ ONLY</span></header>
-  <main>
-    <p class="eyebrow">P13 DATA LABORATORY</p>
-    <h1>Telemetry archive</h1>
-    <p>Inspect a previously exported dashboard CSV or use the synthetic demonstration. This viewer does not run a simulation, send commands, calculate guidance, or contact any external service.</p>
-    <div class="assurance" aria-label="Archive properties">
-      <div><span>DATA SOURCE</span><strong>Local recording</strong></div>
-      <div><span>CONNECTIVITY</span><strong>Offline</strong></div>
-      <div><span>CONTROL CHANNEL</span><strong>None</strong></div>
-      <div><span>VALIDATION</span><strong>Data format only</strong></div>
-    </div>
-    <section aria-labelledby="load-heading">
-      <h2 id="load-heading">Load a recording</h2>
-      <label for="file">Dashboard CSV (maximum 1 MiB, 6,000 records)</label>
-      <input id="file" type="file" accept=".csv,text/csv">
-      <div class="controls"><button id="demo" type="button">Synthetic demo</button><button id="clear" type="button">Clear recording</button></div>
-      <p id="notice" role="status" aria-live="polite">No recording loaded.</p>
-    </section>
-    <section aria-labelledby="archive-heading">
-      <h2 id="archive-heading">Recorded samples</h2>
-      <p id="summary">0 records</p>
-      <div class="table-wrap" tabindex="0" aria-label="Recorded sample table">
-        <table>
-          <caption>Values as recorded, not validated physical measurements</caption>
-          <thead><tr><th scope="col">Sample</th><th scope="col">Time (s)</th><th scope="col">Phase label</th><th scope="col">Altitude (m)</th><th scope="col">Speed (m/s)</th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-      <nav class="controls" aria-label="Archive pages">
-        <button id="previous" type="button" disabled>Previous</button><span id="page" aria-live="polite">Page 0 of 0</span><button id="next" type="button" disabled>Next</button>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">P</span><div><a href="/">p13</a><span class="brand-sub"> / DATA LABORATORY</span></div></div>
+    <div class="top-actions"><span class="offline"><span class="dot" aria-hidden="true"></span> OFFLINE</span><button id="theme" class="quiet" type="button" aria-pressed="false">Light theme</button></div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Workspace controls">
+      <div class="side-label">WORKSPACE</div>
+      <nav aria-label="Workspace sections">
+        <a class="nav-item" href="#workspace">Overview</a>
+        <a class="nav-item" href="#load-heading">Data import</a>
+        <a class="nav-item" href="#archive-heading">Record explorer</a>
+        <a class="nav-item" href="#inspector-heading">Inspector</a>
       </nav>
-      <p class="muted">Only a bounded page is rendered at once. Coordinates in the exported file are checked for numeric syntax but are not mapped or displayed. No flight reconstruction is performed.</p>
-    </section>
-  </main>
+      <div class="side-label">RECORDING</div>
+      <section class="load-panel" aria-labelledby="load-heading">
+        <h2 id="load-heading">Load data</h2>
+        <p class="muted">Dashboard CSV only. Up to 1 MiB and 6,000 records.</p>
+        <label class="file-label" for="file">Choose local CSV</label>
+        <input id="file" type="file" accept=".csv,text/csv">
+        <button id="demo" class="primary" type="button">Load synthetic demo</button>
+        <button id="clear" class="quiet" type="button">Clear recording</button>
+      </section>
+      <div class="side-label">SAFETY BOUNDARY</div>
+      <p class="side-note">Read-only. No control channel, network connection or live vehicle integration.</p>
+    </aside>
+    <main id="workspace" tabindex="-1">
+      <div class="heading"><div><p class="eyebrow">WORKSPACE / ARCHIVE</p><h1>Data laboratory</h1><p class="lead">Inspect previously exported records in an isolated local workspace.</p></div><span class="edition">EDUCATIONAL EDITION</span></div>
+      <div class="assurance" aria-label="Archive properties">
+        <div><span>RECORDS</span><strong id="count">0</strong><small>Validated structure</small></div>
+        <div><span>IMPORT SIZE</span><strong id="bytes">—</strong><small>Maximum 1 MiB</small></div>
+        <div><span>DATA SOURCE</span><strong id="source">None</strong><small>Browser memory only</small></div>
+        <div><span>VALIDATION</span><strong id="quality">Awaiting data</strong><small>Format, not physical accuracy</small></div>
+      </div>
+      <p id="notice" class="notice" role="status" aria-live="polite" data-state="info">No recording loaded. Choose a local file or the synthetic demonstration.</p>
+      <div class="workspace-grid">
+        <section class="panel records-panel" aria-labelledby="archive-heading">
+          <div class="panel-heading"><div><p class="eyebrow">01 / DATA</p><h2 id="archive-heading">Record explorer</h2></div><span id="summary" class="counter">0 records</span></div>
+          <div class="toolbar">
+            <label for="jump">Jump to sample</label><input id="jump" type="number" inputmode="numeric" min="1" step="1" disabled>
+            <button id="go" class="quiet" type="button" disabled>Go</button>
+            <label class="density"><input id="compact" type="checkbox"> Compact rows</label>
+          </div>
+          <div class="table-wrap" tabindex="0" aria-label="Recorded sample table">
+            <table id="record-table">
+              <caption>Values as recorded, not validated physical measurements</caption>
+              <thead><tr><th scope="col">Sample</th><th scope="col">Time (s)</th><th scope="col">Phase label</th><th scope="col">Altitude (m)</th><th scope="col">Speed (m/s)</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div id="empty" class="empty"><span aria-hidden="true" class="empty-icon">▤</span><strong>No records to display</strong><p>Import a CSV or load the demo.</p></div>
+          </div>
+          <nav class="pager" aria-label="Archive pages">
+            <button id="previous" class="quiet" type="button" disabled>Previous</button><span id="page" aria-live="polite">Page 0 of 0</span><button id="next" class="quiet" type="button" disabled>Next</button>
+          </nav>
+          <p class="muted footnote">50 rows per page. Original record order is preserved. Select a sample number to inspect that record.</p>
+        </section>
+        <section class="panel inspector" aria-labelledby="inspector-heading">
+          <div class="panel-heading"><div><p class="eyebrow">02 / DETAIL</p><h2 id="inspector-heading">Record inspector</h2></div></div>
+          <p id="selection" class="muted" aria-live="polite">No sample selected.</p>
+          <dl class="inspect-fields">
+            <div><dt>Sample number</dt><dd id="detail-index">—</dd></div>
+            <div><dt>Recorded time (s)</dt><dd id="detail-time">—</dd></div>
+            <div><dt>Phase label</dt><dd id="detail-phase">—</dd></div>
+            <div><dt>Recorded altitude (m)</dt><dd id="detail-alt">—</dd></div>
+            <div><dt>Recorded speed (m/s)</dt><dd id="detail-speed">—</dd></div>
+          </dl>
+          <div class="boundary"><strong>Format validation only</strong><p>Record values are displayed as supplied. No mapping, interpolation, prediction or flight reconstruction is performed.</p></div>
+        </section>
+      </div>
+      <footer><span>P13 · Offline data laboratory</span><span>Local processing / No uploads / No commands</span></footer>
+    </main>
+  </div>
 </body>
 </html>

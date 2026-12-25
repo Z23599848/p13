@@ -47,3 +47,20 @@ test("the existing dashboard exporter interoperates with the archive",()=>{
     const sample={type:"telemetry",phase:"ASCENT",time:0.1,lat:0,lon:0,alt:35,velocity:1,quaternion:[0,0,0,1]};
     assert.deepEqual(parseArchive(telemetryCSV([sample])),[{time:0.1,phase:"ASCENT",altitude:35,speed:1}]);
 });
+
+test("sample jump accepts only bounded original record numbers",()=>{
+    const {sampleIndex}=require("../web/replay.js");
+    assert.equal(sampleIndex("1",6000),0);
+    assert.equal(sampleIndex("6000",6000),5999);
+    for(const value of ["0","01","-1","1.5","1e2","", " 1", "6001","99999999999999999999",null,1])
+        assert.equal(sampleIndex(value,6000),null);
+    assert.equal(sampleIndex("1",0),null);
+});
+test("file size display is bounded and deterministic",()=>{
+    const {formatBytes}=require("../web/replay.js");
+    assert.equal(formatBytes(0),"0 B");
+    assert.equal(formatBytes(1024),"1.0 KiB");
+    assert.equal(formatBytes(1048576),"1024.0 KiB");
+    for(const value of [-1,null,Infinity,NaN,1.2,"10"])
+        assert.equal(formatBytes(value),"—");
+});

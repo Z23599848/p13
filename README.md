@@ -60,6 +60,10 @@ and phase parsing, and 50-row pages. No uploads, external libraries, mapping,
 or control commands. Loaded values are not validated physical measurements.
 See [product quality gates](docs/product-quality.md) for the remaining gaps.
 
+The redesigned data laboratory adds workspace navigation, import-status cards,
+record inspection, direct sample selection, compact rows and light/dark themes.
+See [interface design and validation](docs/ui-design.md).
+
 ## Portable archive release
 
 The archive has a separate, dependency-free distribution that excludes the

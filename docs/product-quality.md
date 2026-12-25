@@ -81,3 +81,7 @@ file:// directly, loaded and cleared synthetic data, confirmed no link to
 the live service and checked the 390-pixel mobile viewport. These local
 checks are not a signed release, independent security review or proof of
 cross-browser conformance. CI will package the exact checked-out revision.
+
+## Interface refinement
+
+See [UI design and browser smoke evidence](ui-design.md) for the redesigned archive workspace and its interaction boundaries.

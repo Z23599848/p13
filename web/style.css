@@ -31,3 +31,6 @@ dt{font-size:.72rem;color:#aabbd0}dd{margin:3px 0 0;font-size:.94rem;font-varian
 @media(max-width:760px){header{padding:10px 12px}main{height:auto;grid-template-columns:1fr}aside{overflow:visible;border-right:0}.map{height:56vh;min-height:320px}}
 
 .archive-link{color:#7dd3fc;font-weight:650}.archive-link:focus-visible{outline:2px solid #7dd3fc;outline-offset:3px}
+
+.header-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.archive-promo{padding:14px;border:1px solid #446380;background:#142a40;border-radius:9px;margin:15px 0}.archive-promo .kicker{color:#7dd3fc;letter-spacing:.1em;font-size:.67rem;font-weight:700}.archive-promo h2{margin:6px 0}.archive-promo p{font-size:.85rem;color:#b6c6d8;margin:0 0 10px}.archive-promo a{display:inline-block;font-size:.86rem;padding:8px 10px;background:#0b1423;border:1px solid #446380;border-radius:5px;text-decoration:none}
+@media(max-width:760px){.header-actions{gap:6px}.header-actions .tag{font-size:.72rem}.header-actions .archive-link{font-size:.8rem}}
