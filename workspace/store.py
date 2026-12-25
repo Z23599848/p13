@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 import uuid
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -41,6 +42,30 @@ CREATE INDEX IF NOT EXISTS audit_tenant ON audit(tenant_id,seq);
 """
 
 
+VERSION = 2
+MIGRATION = """
+ALTER TABLE tenants ADD COLUMN state TEXT NOT NULL DEFAULT 'active'
+ CHECK(state IN ('active','suspended','archived'));
+ALTER TABLE records ADD COLUMN template_version INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE records ADD COLUMN display_label TEXT NOT NULL DEFAULT '';
+UPDATE records SET display_label=replace(category,'_',' ');
+CREATE TABLE templates (
+ tenant_id TEXT REFERENCES tenants(id) NOT NULL, category TEXT NOT NULL,
+ version INTEGER NOT NULL CHECK(version BETWEEN 1 AND 100),
+ label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 48),
+ PRIMARY KEY(tenant_id,category,version)
+);
+CREATE TABLE changes (
+ seq INTEGER PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id),
+ actor TEXT NOT NULL, action TEXT NOT NULL, subject TEXT NOT NULL,
+ recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX changes_tenant ON changes(tenant_id,seq);
+PRAGMA user_version=2;
+"""
+RECORD_FIELDS = "id,title,category,state,created_at,template_version,display_label"
+
+
 class Denied(Exception):
     pass
 
@@ -55,7 +80,7 @@ class Missing(Exception):
 
 def text_field(value, maximum=120):
     if (not isinstance(value, str) or not 1 <= len(value.strip()) <= maximum
-            or any(ord(c) < 32 or ord(c) == 127 for c in value)):
+            or any(unicodedata.category(c) in {'Cc', 'Cf', 'Cs'} for c in value)):
         raise ValueError("Invalid text field")
     return value.strip()
 
@@ -94,12 +119,106 @@ class Store:
         fd.close()
         self.path.chmod(0o600)
         with self.transaction(write=True) as conn:
-            conn.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, VERSION):
+                raise ValueError("Unsupported workspace version")
+            if version == 0:
+                # executescript implicitly commits. Keep the version check,
+                # data backfill and schema changes in one write transaction.
+                for sql in (SCHEMA + MIGRATION).split(";"):
+                    if sql.strip():
+                        conn.execute(sql)
+
+    def ready(self):
+        if not self.path.is_file() or self.path.is_symlink():
+            return False
+        with self.transaction() as conn:
+            if conn.execute("PRAGMA user_version").fetchone()[0] != VERSION:
+                return False
+            for table in ("tenants", "members", "records", "templates", "changes", "audit"):
+                conn.execute(f"SELECT 1 FROM {table} LIMIT 0")
+            return True
+
+    @staticmethod
+    def change(conn, tenant, actor, action, subject):
+        conn.execute("INSERT INTO changes(tenant_id,actor,action,subject) VALUES(?,?,?,?)",
+                     (tenant,actor,action,subject))
+
+    @staticmethod
+    def tenant_state(conn, tenant):
+        row = conn.execute("SELECT state FROM tenants WHERE id=?", (tenant,)).fetchone()
+        if row is None:
+            raise Missing()
+        return row["state"]
+
+    def configure(self, tenant, setting, value):
+        with self.transaction(write=True) as conn:
+            state = self.tenant_state(conn, tenant)
+            if state == "archived":
+                raise Forbidden()
+            if setting == "name":
+                conn.execute("UPDATE tenants SET name=? WHERE id=?", (text_field(value),tenant))
+            elif setting == "state" and value in {"active","suspended","archived"}:
+                if value == "archived" and state != "suspended":
+                    raise Forbidden()
+                conn.execute("UPDATE tenants SET state=? WHERE id=?", (value,tenant))
+                if value == "archived":
+                    conn.execute("UPDATE members SET revoked=1 WHERE tenant_id=?", (tenant,))
+            else:
+                raise ValueError("Invalid setting")
+            self.change(conn,tenant,"operator","rename" if setting=="name" else value,tenant)
+
+    def set_role(self, tenant, member, role):
+        if role not in ROLES:
+            raise ValueError("Invalid role")
+        with self.transaction(write=True) as conn:
+            if self.tenant_state(conn,tenant) != "active":
+                raise Forbidden()
+            if not conn.execute("UPDATE members SET role=? WHERE tenant_id=? AND id=? AND revoked=0",
+                                (role,tenant,member)).rowcount:
+                raise Missing()
+            self.change(conn,tenant,"operator","role:"+role,member)
+
+    def history(self, tenant):
+        with self.transaction() as conn:
+            self.tenant_state(conn,tenant)
+            return [dict(r) for r in conn.execute(
+                "SELECT actor,action,subject,recorded_at FROM changes WHERE tenant_id=? "
+                "ORDER BY seq DESC LIMIT 100", (tenant,))]
+
+    @staticmethod
+    def template(conn, tenant, category):
+        row = conn.execute("SELECT version,label FROM templates WHERE tenant_id=? AND category=? "
+                           "ORDER BY version DESC LIMIT 1", (tenant,category)).fetchone()
+        return dict(row) if row else {"version":1, "label":category.replace("_"," ")}
+
+    def templates(self, token):
+        with self.transaction() as conn:
+            actor = self.principal(conn,token)
+            return {key:self.template(conn,actor["tenant_id"],key) for key in sorted(CATEGORIES)}
+
+    def set_label(self, token, category, label):
+        if not isinstance(category,str) or category not in CATEGORIES:
+            raise ValueError("Invalid category")
+        label = text_field(label,48)
+        with self.transaction(write=True) as conn:
+            actor = self.principal(conn,token,{"admin"})
+            tenant = actor["tenant_id"]
+            old = self.template(conn,tenant,category)
+            if label == old["label"]:
+                return old
+            version = old["version"] + 1
+            if version > 100:
+                raise ValueError("Template version limit")
+            conn.execute("INSERT INTO templates VALUES(?,?,?,?)", (tenant,category,version,label))
+            self.change(conn,tenant,actor["id"],"label",f"{category}:{version}")
+            return {"version":version,"label":label}
 
     def create_tenant(self, name):
         tenant = uuid.uuid4().hex
         with self.transaction(write=True) as conn:
-            conn.execute("INSERT INTO tenants VALUES (?,?)", (tenant, text_field(name)))
+            conn.execute("INSERT INTO tenants(id,name) VALUES (?,?)", (tenant, text_field(name)))
+            self.change(conn,tenant,"operator","create",tenant)
         return tenant
 
     def provision(self, tenant, name, role):
@@ -108,18 +227,20 @@ class Store:
         member = uuid.uuid4().hex
         token = secrets.token_urlsafe(32)
         with self.transaction(write=True) as conn:
-            if not conn.execute("SELECT 1 FROM tenants WHERE id=?", (tenant,)).fetchone():
-                raise Missing()
+            if self.tenant_state(conn,tenant) != "active":
+                raise Forbidden()
             conn.execute("INSERT INTO members(id,tenant_id,name,role,token_hash) VALUES (?,?,?,?,?)",
                          (member,tenant,text_field(name),role,digest(token)))
+            self.change(conn,tenant,"operator","provision:"+role,member)
         return member, token
 
     def revoke(self, tenant, member):
         with self.transaction(write=True) as conn:
-            changed = conn.execute("UPDATE members SET revoked=1 WHERE tenant_id=? AND id=?",
+            changed = conn.execute("UPDATE members SET revoked=1 WHERE tenant_id=? AND id=? AND revoked=0",
                                    (tenant,member)).rowcount
             if not changed:
                 raise Missing()
+            self.change(conn,tenant,"operator","revoke",member)
 
     @staticmethod
     def principal(conn, token, roles=ROLES):
@@ -128,7 +249,7 @@ class Store:
         member = conn.execute(
             "SELECT m.id,m.tenant_id,m.name,m.role,t.name AS tenant_name "
             "FROM members m JOIN tenants t ON m.tenant_id=t.id "
-            "WHERE m.token_hash=? AND m.revoked=0", (digest(token),)).fetchone()
+            "WHERE m.token_hash=? AND m.revoked=0 AND t.state='active'", (digest(token),)).fetchone()
         if member is None:
             raise Denied()
         if member["role"] not in roles:
@@ -145,14 +266,14 @@ class Store:
         with self.transaction() as conn:
             actor = self.principal(conn, token)
             return [dict(r) for r in conn.execute(
-                "SELECT id,title,category,state,created_at FROM records WHERE tenant_id=? "
+                f"SELECT {RECORD_FIELDS} FROM records WHERE tenant_id=? "
                 "ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
                 (actor["tenant_id"],limit,offset))]
 
     def get_record(self, token, record):
         with self.transaction() as conn:
             actor = self.principal(conn, token)
-            row = conn.execute("SELECT id,title,category,state,created_at FROM records "
+            row = conn.execute(f"SELECT {RECORD_FIELDS} FROM records "
                                "WHERE tenant_id=? AND id=?", (actor["tenant_id"],record)).fetchone()
             if row is None:
                 raise Missing()
@@ -166,8 +287,10 @@ class Store:
         with self.transaction(write=True) as conn:
             actor = self.principal(conn,token,{"editor","admin"})
             tenant = actor["tenant_id"]
-            conn.execute("INSERT INTO records(tenant_id,id,title,category) VALUES (?,?,?,?)",
-                         (tenant,record,title,category))
+            template = self.template(conn,tenant,category)
+            conn.execute("INSERT INTO records(tenant_id,id,title,category,template_version,display_label) "
+                         "VALUES (?,?,?,?,?,?)",
+                         (tenant,record,title,category,template["version"],template["label"]))
             conn.execute("INSERT INTO audit(tenant_id,member_id,action,record_id) VALUES (?,?,?,?)",
                          (tenant,actor["id"],"create",record))
         return record

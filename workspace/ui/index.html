@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Workspace · P13</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <script defer src="/workspace.js"></script>
+</head>
+<body>
+  <header><strong><span>P13</span> &nbsp; / &nbsp; Workspace</strong><button id="leave" hidden>Sign out</button></header>
+  <main>
+    <div class="eyebrow">LOCAL PREVIEW &nbsp; / &nbsp; ADMINISTRATION</div>
+    <h1 id="heading">Record registry</h1>
+    <p id="status" role="status">Use a local member credential to view your organisation.</p>
+    <form id="login" autocomplete="off">
+      <label>Member credential<input id="credential" type="password" maxlength="43" required autocomplete="off" spellcheck="false"></label>
+      <button class="primary">Sign in</button>
+    </form>
+    <div id="desk" hidden>
+      <div class="grid">
+        <section>
+          <h2 tabindex="-1" id="listHeading">Records</h2>
+          <ul id="records"></ul>
+          <nav aria-label="Record pages"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav>
+        </section>
+        <div>
+          <section id="detail" hidden>
+            <h2 id="name" tabindex="-1"></h2>
+            <p id="meta"></p>
+            <button id="archive" hidden>Archive record</button>
+          </section>
+          <form id="create">
+            <h2>New draft</h2>
+            <label>Record title<input id="title" required maxlength="120" autocomplete="off"></label>
+            <label>Category<select id="category"></select></label>
+            <button class="primary">Create draft</button>
+          </form>
+          <form id="template">
+            <h2>Display labels</h2>
+            <label>Record type<select id="type"></select></label>
+            <label>Label for future records<input id="label" required maxlength="48" autocomplete="off"></label>
+            <button>Save label</button>
+          </form>
+        </div>
+      </div>
+      <section id="history">
+        <h2>Recent activity</h2>
+        <button id="audit">Load audit events</button>
+        <ol id="events" aria-live="polite"></ol>
+      </section>
+    </div>
+    <footer>Administrative labels only. Use synthetic data. Do not enter personal or operational details.</footer>
+  </main>
+</body>
+</html>
