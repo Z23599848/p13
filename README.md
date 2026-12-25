@@ -49,20 +49,18 @@ Open [localhost:8000](http://localhost:8000) to inspect the legacy dashboard. **
 
 The browser loads CesiumJS and globe imagery from external services. The dashboard styling is local; if the globe cannot initialise, numerical telemetry and CSV export remain available. The screenshot above depicts the earlier interface.
 
-## Read-only telemetry archive
+## Flight log laboratory
 
-Open [the archive](http://localhost:8000/static/replay.html) from the local
-service, or open web/replay.html from a local checkout in a browser that permits
-local sibling assets. Use Synthetic demo without a live simulation, or import
-an existing dashboard export (not the full diagnostic log format). Files are
-processed in browser memory, with a 1 MiB and 6,000-record limit, strict numeric
-and phase parsing, and 50-row pages. No uploads, external libraries, mapping,
-or control commands. Loaded values are not validated physical measurements.
-See [product quality gates](docs/product-quality.md) for the remaining gaps.
+Open the [local viewer](http://localhost:8000/static/replay.html) or the
+standalone archive. Select **Compare examples** for a synthetic demo.
+Import PX4 ULog (.ulg), ArduPilot DataFlash (.bin) or P13 dashboard CSV.
+Set a reference and open a second log to compare elapsed time, altitude
+and speed. Inspect individual samples without uploading files.
 
-The redesigned data laboratory adds workspace navigation, import-status cards,
-record inspection, direct sample selection, compact rows and light/dark themes.
-See [interface design and validation](docs/ui-design.md).
+Binary logs are limited to 32 MiB, CSV to 1 MiB and each series to 6,000
+usable records. The controller readers support selected primary GPS fields.
+No flight-control or model validation is included. See the
+[format guide, optional upstream decoder and static release instructions](docs/controller-logs.md).
 
 ## Multi-tenant administrative workspace (preview)
 

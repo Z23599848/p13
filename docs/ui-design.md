@@ -14,6 +14,12 @@ assets, branding or operational plugins have been copied or installed.
 No flight commands, predictions, maps or live vehicle connections were added.
 The legacy model remains unvalidated and isolated from the portable archive.
 
+## Controller recordings
+
+The comparison panel supports P13, PX4 and ArduPilot. A dashed reference
+and a solid active trace share elapsed-time axes. The selector and table
+refer to the active trace. [Supported fields and limits](controller-logs.md).
+
 ## Interaction model
 
 The original row order is preserved, with at most 50 rendered rows per page.

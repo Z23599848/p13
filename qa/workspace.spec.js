@@ -131,5 +131,14 @@ test("PX4 and ArduPilot comparison stays local and clears both sources",async ({
   await expect(page.locator("#plots")).toBeHidden();
   await expect(page.locator("#legend")).toBeEmpty();
   await expect(page.locator("#plots polyline")).toHaveCount(0);
+  await page.locator("#examples").click();
+  await expect(page.locator("#quality")).toHaveText("Synthetic");
+  await expect(page.locator("#legend")).toContainText("PX4 example");
+  await expect(page.locator("#legend")).toContainText("ArduPilot example");
+  await expect(page.locator("#plots polyline")).toHaveCount(4);
+  await page.locator("#next").click();
+  await expect(page.locator("#rows tr")).toHaveCount(11);
+  await page.locator("#unpin").click();
+  await expect(page.locator("#plots polyline")).toHaveCount(2);
   expect(external).toEqual([]);
 });

@@ -85,7 +85,10 @@ function initialise() {
         for (const key of ["altitude","speed"]) {
             const svg = el(key);
             svg.replaceChildren();
-            if (!traces.length) continue;
+            if (!traces.length) {
+                svg.removeAttribute("aria-label");
+                continue;
+            }
             let low=Infinity, high=-Infinity;
             for (const t of traces) for (const row of t.records) {
                 low=Math.min(low,row[key]); high=Math.max(high,row[key]);
@@ -225,6 +228,25 @@ function initialise() {
     el("demo").addEventListener("click", () => {
         ++generation; el("file").value = "";
         load(DEMO, "Synthetic demo", new TextEncoder().encode(DEMO).length);
+    });
+    el("examples").addEventListener("click", () => {
+        ++generation;
+        el("file").value = "";
+        reset();
+        const example = (name,offset) => {
+            const rows = Array.from({length:61},(_,i) => {
+                const alt = 90 + offset + 3*Math.sin(i/7) + 0.4*Math.cos(i/2+offset);
+                const speed = 2.5 + Math.sin(i/4+offset) + 0.25*Math.sin(i/2);
+                return [name,i*500000,3,alt.toFixed(2),speed.toFixed(2)].join(",");
+            });
+            return ControllerLogs.converted([ControllerLogs.header,...rows].join("\n")).records;
+        };
+        reference = {records:example("PX4",0),source:"PX4 example",warning:""};
+        records = example("ArduPilot",1);
+        source = "ArduPilot example";
+        quality = "Synthetic";
+        notice("Synthetic comparison only. These values are examples, not recorded flights.","info");
+        render();
     });
     el("pin").addEventListener("click", () => {
         if (!records.length) return;
