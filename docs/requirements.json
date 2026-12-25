@@ -2,15 +2,180 @@
   "schema": "p13.requirements.v1",
   "scope": "educational software and read-only archive",
   "requirements": [
-    {"id":"SW-01","requirement":"Validate bounded mission input and connection lifecycle.","status":"automated","tests":[{"path":"tests/test_mission.py","name":"test_shape_and_size"},{"path":"tests/test_server.py","name":"test_busy"},{"path":"tests/test_server.py","name":"test_disconnect_cleanup"}]},
-    {"id":"SW-02","requirement":"Reject known invalid model orientation and release resources.","status":"automated","tests":[{"path":"tests/test_mission.py","name":"test_legacy_invalid_orientation_is_rejected"},{"path":"tests/test_server.py","name":"test_real_model_error_and_cleanup"}]},
-    {"id":"SW-03","requirement":"Distinguish service health from model validation.","status":"automated","tests":[{"path":"tests/test_server.py","name":"test_read_only_archive_and_security_headers"}]},
-    {"id":"SW-04","requirement":"Restrict archive connectivity and package only allowlisted assets.","status":"automated","tests":[{"path":"tests/test_server.py","name":"test_read_only_archive_and_security_headers"},{"path":"tests/test_archive_release.py","name":"test_deterministic_build_and_inventory"},{"path":"tests/test_archive_release.py","name":"test_unknown_and_duplicate_members"}]},
-    {"id":"SW-05","requirement":"Reject malformed and oversized CSV data.","status":"automated","tests":[{"path":"tests/replay.test.cjs","name":"injection, blank, nonfinite and ambiguous numeric values are rejected"},{"path":"tests/replay.test.cjs","name":"file byte and row limits are enforced"}]},
-    {"id":"SW-06","requirement":"Render bounded archive pages without reordering records.","status":"automated","tests":[{"path":"tests/replay.test.cjs","name":"pagination is bounded including empty and out-of-range requests"},{"path":"tests/replay.test.cjs","name":"time order and negative time are rejected"}]},
-    {"id":"SW-07","requirement":"Independently verify keyboard, assistive technology and cross-browser usability.","status":"manual_pending","tests":[]},
-    {"id":"SW-08","requirement":"Produce reproducible archive bytes and reject corrupted package contents.","status":"automated","tests":[{"path":"tests/test_archive_release.py","name":"test_deterministic_build_and_inventory"},{"path":"tests/test_archive_release.py","name":"test_asset_tamper"},{"path":"tests/test_archive_release.py","name":"test_manifest_does_not_authenticate"}]},
-    {"id":"SW-09","requirement":"Complete external deployment security, dependency licence and formal SBOM review.","status":"manual_pending","tests":[]},
-    {"id":"MODEL-01","requirement":"Independent validation of experimental physical model before live use.","status":"blocked","tests":[]}
+    {
+      "id": "SW-01",
+      "requirement": "Validate bounded mission input and connection lifecycle.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_mission.py",
+          "name": "test_shape_and_size"
+        },
+        {
+          "path": "tests/test_server.py",
+          "name": "test_busy"
+        },
+        {
+          "path": "tests/test_server.py",
+          "name": "test_disconnect_cleanup"
+        }
+      ]
+    },
+    {
+      "id": "SW-02",
+      "requirement": "Reject known invalid model orientation and release resources.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_mission.py",
+          "name": "test_legacy_invalid_orientation_is_rejected"
+        },
+        {
+          "path": "tests/test_server.py",
+          "name": "test_real_model_error_and_cleanup"
+        }
+      ]
+    },
+    {
+      "id": "SW-03",
+      "requirement": "Distinguish service health from model validation.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_server.py",
+          "name": "test_read_only_archive_and_security_headers"
+        }
+      ]
+    },
+    {
+      "id": "SW-04",
+      "requirement": "Restrict archive connectivity and package only allowlisted assets.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_server.py",
+          "name": "test_read_only_archive_and_security_headers"
+        },
+        {
+          "path": "tests/test_archive_release.py",
+          "name": "test_deterministic_build_and_inventory"
+        },
+        {
+          "path": "tests/test_archive_release.py",
+          "name": "test_unknown_and_duplicate_members"
+        }
+      ]
+    },
+    {
+      "id": "SW-05",
+      "requirement": "Reject malformed and oversized CSV data.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/replay.test.cjs",
+          "name": "injection, blank, nonfinite and ambiguous numeric values are rejected"
+        },
+        {
+          "path": "tests/replay.test.cjs",
+          "name": "file byte and row limits are enforced"
+        }
+      ]
+    },
+    {
+      "id": "SW-06",
+      "requirement": "Render bounded archive pages without reordering records.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/replay.test.cjs",
+          "name": "pagination is bounded including empty and out-of-range requests"
+        },
+        {
+          "path": "tests/replay.test.cjs",
+          "name": "time order and negative time are rejected"
+        }
+      ]
+    },
+    {
+      "id": "SW-07",
+      "requirement": "Independently verify keyboard, assistive technology and cross-browser usability.",
+      "status": "manual_pending",
+      "tests": []
+    },
+    {
+      "id": "SW-08",
+      "requirement": "Produce reproducible archive bytes and reject corrupted package contents.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_archive_release.py",
+          "name": "test_deterministic_build_and_inventory"
+        },
+        {
+          "path": "tests/test_archive_release.py",
+          "name": "test_asset_tamper"
+        },
+        {
+          "path": "tests/test_archive_release.py",
+          "name": "test_manifest_does_not_authenticate"
+        }
+      ]
+    },
+    {
+      "id": "SW-09",
+      "requirement": "Complete external deployment security, dependency licence and formal SBOM review.",
+      "status": "manual_pending",
+      "tests": []
+    },
+    {
+      "id": "MODEL-01",
+      "requirement": "Independent validation of experimental physical model before live use.",
+      "status": "blocked",
+      "tests": []
+    },
+    {
+      "id": "SW-10",
+      "requirement": "Enforce tenant-scoped administrative record and audit access.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_cross_tenant_read_and_write"
+        },
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_role_enforcement"
+        },
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_audit_has_no_global_sequence_or_other_tenant_identity"
+        }
+      ]
+    },
+    {
+      "id": "SW-11",
+      "requirement": "Reject invalid credentials and preserve atomic administrative audit.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_revocation"
+        },
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_input_bounds_and_tenant_spoofing"
+        },
+        {
+          "path": "tests/test_workspace.py",
+          "name": "test_audit_failure_rolls_back_record"
+        }
+      ]
+    },
+    {
+      "id": "SW-12",
+      "requirement": "Independently review production identity, tenancy, retention and deployment.",
+      "status": "manual_pending",
+      "tests": []
+    }
   ]
 }

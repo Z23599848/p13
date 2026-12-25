@@ -64,6 +64,19 @@ The redesigned data laboratory adds workspace navigation, import-status cards,
 record inspection, direct sample selection, compact rows and light/dark themes.
 See [interface design and validation](docs/ui-design.md).
 
+## Multi-tenant administrative workspace (preview)
+
+A separate local API and SQLite registry allow independent organisations
+to manage administrative mission records for industrial, logistics, parcel
+delivery, passenger transport, research, education and other categories.
+Role-scoped credentials enforce tenant isolation, record access and audit
+permissions. No default account or credential is created.
+
+This is an administrative metadata service, not a flight controller, delivery
+dispatcher, passenger booking system or operational planning service. It has
+no connection to the legacy model, archive viewer or vehicle hardware.
+See [workspace architecture, setup and limitations](docs/workspace.md).
+
 ## Portable archive release
 
 The archive has a separate, dependency-free distribution that excludes the

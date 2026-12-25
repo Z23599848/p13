@@ -85,3 +85,7 @@ cross-browser conformance. CI will package the exact checked-out revision.
 ## Interface refinement
 
 See [UI design and browser smoke evidence](ui-design.md) for the redesigned archive workspace and its interaction boundaries.
+
+## Workspace isolation preview
+
+See [workspace architecture and validation](workspace.md). Tenant isolation is tested at the application layer; independent review, production tenancy, identity management and deployment gates remain open. The portable archive package does not include the workspace service.

@@ -11,9 +11,9 @@ class TraceabilityTests(unittest.TestCase):
     def test_actual_registry(self):
         report = validate(ROOT, self.manifest)
         self.assertEqual(report["status"], "references_valid")
-        self.assertEqual(report["requirements"], 10)
+        self.assertEqual(report["requirements"], 13)
         self.assertEqual(report["counts"]["blocked"], 1)
-        self.assertEqual(report["counts"]["manual_pending"], 2)
+        self.assertEqual(report["counts"]["manual_pending"], 3)
 
     def test_missing_reference(self):
         self.manifest["requirements"][0]["tests"][0]["name"] = "test_nonexistent"
@@ -36,12 +36,12 @@ class TraceabilityTests(unittest.TestCase):
             validate(ROOT, self.manifest)
 
     def test_cannot_claim_model_validation(self):
-        self.manifest["requirements"][-1]["status"] = "manual_pending"
+        next(r for r in self.manifest["requirements"] if r["id"] == "MODEL-01")["status"] = "manual_pending"
         with self.assertRaisesRegex(ValueError, "Model gate"):
             validate(ROOT, self.manifest)
 
     def test_model_gate_must_exist(self):
-        self.manifest["requirements"].pop()
+        self.manifest["requirements"] = [r for r in self.manifest["requirements"] if r["id"] != "MODEL-01"]
         with self.assertRaisesRegex(ValueError, "Missing explicit model gate"):
             validate(ROOT, self.manifest)
 

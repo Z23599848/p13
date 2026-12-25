@@ -11,3 +11,10 @@ node_modules/
 
 /dist/
 /evidence/
+
+# Local workspace credentials and customer metadata must never be committed.
+/workspace-data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
