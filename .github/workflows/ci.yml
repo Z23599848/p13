@@ -5,6 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
+  postgres-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Rehearse isolated migration, authorization and recovery
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          postgres --version
+          bash lab/rehearse.sh
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -19,7 +32,7 @@ jobs:
         with:
           python-version: "${{ matrix.python-version }}"
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --require-hashes -r requirements-ci.lock
       - name: Record installed dependency inventory
         run: |
           mkdir -p evidence
