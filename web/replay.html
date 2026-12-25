@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>p13 | Offline telemetry archive</title>
+  <link rel="stylesheet" href="./replay.css">
+  <script defer src="./replay.js"></script>
+</head>
+<body>
+  <header><a href="/">p13</a><span>Read-only archive</span></header>
+  <main>
+    <h1>Telemetry archive</h1>
+    <p>Inspect a previously exported dashboard CSV or use the synthetic demonstration. This viewer does not run a simulation, send commands, calculate guidance, or contact any external service.</p>
+    <section aria-labelledby="load-heading">
+      <h2 id="load-heading">Load a recording</h2>
+      <label for="file">Dashboard CSV (maximum 1 MiB, 6,000 records)</label>
+      <input id="file" type="file" accept=".csv,text/csv">
+      <div class="controls"><button id="demo" type="button">Synthetic demo</button><button id="clear" type="button">Clear recording</button></div>
+      <p id="notice" role="status" aria-live="polite">No recording loaded.</p>
+    </section>
+    <section aria-labelledby="archive-heading">
+      <h2 id="archive-heading">Recorded samples</h2>
+      <p id="summary">0 records</p>
+      <div class="table-wrap" tabindex="0" aria-label="Recorded sample table">
+        <table>
+          <caption>Values as recorded, not validated physical measurements</caption>
+          <thead><tr><th scope="col">Sample</th><th scope="col">Time (s)</th><th scope="col">Phase label</th><th scope="col">Altitude (m)</th><th scope="col">Speed (m/s)</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <nav class="controls" aria-label="Archive pages">
+        <button id="previous" type="button" disabled>Previous</button><span id="page" aria-live="polite">Page 0 of 0</span><button id="next" type="button" disabled>Next</button>
+      </nav>
+      <p class="muted">Only a bounded page is rendered at once. Coordinates in the exported file are checked for numeric syntax but are not mapped or displayed. No flight reconstruction is performed.</p>
+    </section>
+  </main>
+</body>
+</html>

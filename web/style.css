@@ -29,3 +29,5 @@ dt{font-size:.72rem;color:#aabbd0}dd{margin:3px 0 0;font-size:.94rem;font-varian
 #map-status{position:absolute;top:10px;left:12px;right:12px;margin:0;padding:8px;background:#101b2b;max-width:450px;border-radius:6px;font-size:.85rem}
 #map-status[hidden]{display:none}
 @media(max-width:760px){header{padding:10px 12px}main{height:auto;grid-template-columns:1fr}aside{overflow:visible;border-right:0}.map{height:56vh;min-height:320px}}
+
+.archive-link{color:#7dd3fc;font-weight:650}.archive-link:focus-visible{outline:2px solid #7dd3fc;outline-offset:3px}

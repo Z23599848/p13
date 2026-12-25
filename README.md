@@ -49,6 +49,17 @@ Open [localhost:8000](http://localhost:8000), enter launch, payload and landing 
 
 The browser loads CesiumJS and globe imagery from external services. The dashboard styling is local; if the globe cannot initialise, numerical telemetry and CSV export remain available. The screenshot above depicts the earlier interface.
 
+## Read-only telemetry archive
+
+Open [the archive](http://localhost:8000/static/replay.html) from the local
+service, or open web/replay.html from a local checkout in a browser that permits
+local sibling assets. Use Synthetic demo without a live simulation, or import
+an existing dashboard export (not the full diagnostic log format). Files are
+processed in browser memory, with a 1 MiB and 6,000-record limit, strict numeric
+and phase parsing, and 50-row pages. No uploads, external libraries, mapping,
+or control commands. Loaded values are not validated physical measurements.
+See [product quality gates](docs/product-quality.md) for the remaining gaps.
+
 ## Project structure
 
 | Path | Purpose |
@@ -89,7 +100,8 @@ Run the regression checks with Python 3.10+ and Node.js 18+:
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 node --check web/app.js
-node --test tests/browser.test.cjs
+node --check web/replay.js
+node --test tests/*.test.cjs
 ```
 
 GitHub Actions runs the checks on Python 3.10 and 3.12. These checks establish transport, validation, logging and UI data-contract behaviour, not aerospace accuracy. See [the WebSocket contract](docs/protocol.md) for message formats.

@@ -38,6 +38,21 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/health").json()["status"], "ok")
         self.assertEqual(self.client.get("/").status_code, 200)
 
+    def test_read_only_archive_and_security_headers(self):
+        health = self.client.get("/health")
+        self.assertEqual(health.json()["model_validation"], "not_validated")
+        self.assertEqual(health.headers["cache-control"], "no-store")
+        page = self.client.get("/static/replay.html")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.headers["x-content-type-options"], "nosniff")
+        self.assertEqual(page.headers["referrer-policy"], "no-referrer")
+        self.assertEqual(page.headers["x-frame-options"], "DENY")
+        self.assertIn("connect-src 'none'", page.headers["content-security-policy"])
+        self.assertIn("frame-ancestors 'none'", page.headers["content-security-policy"])
+        self.assertIn("Synthetic demo", page.text)
+        for path in ("replay.js", "replay.css"):
+            self.assertEqual(self.client.get("/static/" + path).status_code, 200)
+
     def test_invalid_input(self):
         with self.client.websocket_connect("/ws") as ws:
             ws.send_text("{}")

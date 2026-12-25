@@ -21,6 +21,22 @@ FRAME_INTERVAL = 0.05
 STEPS_PER_FRAME = 2
 LOG = logging.getLogger(__name__)
 app = FastAPI(title="p13 educational simulator")
+@app.middleware("http")
+async def response_security(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path == "/health":
+        response.headers["Cache-Control"] = "no-store"
+    if request.url.path == "/static/replay.html":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; style-src 'self'; "
+            "connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        )
+        response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
 active = 0
 
@@ -32,7 +48,8 @@ async def get():
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "active_missions": active}
+    return {"status": "ok", "active_missions": active,
+            "model_validation": "not_validated"}
 
 
 def finite_telemetry(data):
