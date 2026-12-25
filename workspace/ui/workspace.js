@@ -146,7 +146,7 @@ async function list(s, start=0, criteria=s.criteria || filters()) {
     const badge = document.createElement("small");
     badge.className = r.state;
     badge.textContent = r.state;
-    info.append(r.display_label,badge);
+    info.append(r.display_label, " ", badge);
     item("records",button,info);
   }
   el("prev").disabled = !offset;

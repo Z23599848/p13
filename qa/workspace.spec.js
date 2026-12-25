@@ -49,10 +49,10 @@ test("keyboard, empty state, scoped changes and sign-out",async ({page}, info) =
   await page.getByText("Confirm archive").click();
   await expect(page.getByRole("status")).toHaveText("Record archived.");
   await page.getByLabel("Search titles").fill(label.toUpperCase());
-  await page.getByLabel("State",{exact:true}).selectOption("draft");
+  await page.getByRole("combobox",{name:"State",exact:true}).selectOption("draft");
   await page.getByText("Apply filters").click();
   await expect(page.locator("#records")).toContainText("No matches");
-  await page.getByLabel("State",{exact:true}).selectOption("archived");
+  await page.getByRole("combobox",{name:"State",exact:true}).selectOption("archived");
   await page.getByText("Apply filters").click();
   await expect(page.locator("#matches")).toHaveText("Showing 1 to 1 of 1");
   await expect(page.locator("#records")).toContainText(label);
