@@ -45,7 +45,7 @@ python -m pip install -r requirements.txt
 python server.py
 ```
 
-Open [localhost:8000](http://localhost:8000), enter launch, payload and landing coordinates, then select **Start simulation**. The interface displays the model phase and telemetry; **Stop** cancels the run. The CSV export contains up to 6,000 displayed samples.
+Open [localhost:8000](http://localhost:8000) to inspect the legacy dashboard. **Start simulation** currently reports the known model error. Use the read-only archive below for a working synthetic example. The interface displays the model phase and telemetry; **Stop** cancels the run. The CSV export contains up to 6,000 displayed samples.
 
 The browser loads CesiumJS and globe imagery from external services. The dashboard styling is local; if the globe cannot initialise, numerical telemetry and CSV export remain available. The screenshot above depicts the earlier interface.
 
@@ -66,7 +66,7 @@ See [interface design and validation](docs/ui-design.md).
 
 ## Multi-tenant administrative workspace (preview)
 
-A separate local API and SQLite registry allow independent organisations
+A separate local dashboard, API and SQLite registry allow independent organisations
 to manage administrative mission records for industrial, logistics, parcel
 delivery, passenger transport, research, education and other categories.
 Role-scoped credentials enforce tenant isolation, record access and audit
@@ -75,7 +75,10 @@ permissions. No default account or credential is created.
 This is an administrative metadata service, not a flight controller, delivery
 dispatcher, passenger booking system or operational planning service. It has
 no connection to the legacy model, archive viewer or vehicle hardware.
-See [workspace architecture, setup and limitations](docs/workspace.md).
+Start with [local setup and limitations](docs/workspace.md). The dashboard
+is served at http://127.0.0.1:8001/ after local provisioning. Review the
+[delivery roadmap](docs/delivery.md), [identity and threat model](docs/identity-and-security.md)
+and [synthetic database recovery lab](docs/operations.md) before changing scope.
 
 ## Portable archive release
 

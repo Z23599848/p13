@@ -13,8 +13,8 @@ with any external standard.
 | SW-04 | Local read-only archive, no uploads or command channel | replay.html CSP, replay.js inspection, server header test | CI plus browser review |
 | SW-05 | Strict bounded CSV parsing, malformed input rejected | tests/replay.test.cjs | CI |
 | SW-06 | Bound the rendered archive to 50 rows, preserve order | pageFor tests | CI plus browser review |
-| SW-07 | Keyboard and screen-reader access, responsive layout | semantic controls and manual checks | manual verification pending |
-| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | CI inventory; lockfiles, formal SBOM and licence audit pending |
+| SW-07 | Keyboard and screen-reader access, responsive layout | Chrome/Firefox viewport, keyboard and axe tests | human screen-reader review pending |
+| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | hash locks and CI inventory, CycloneDX and advisory checks; redistribution review pending |
 | SW-09 | Deployment security and operations | SECURITY.md and threat review | external deployment not approved |
 | MODEL-01 | Independent physical model validation | specialist validation evidence | blocked; no operational use |
 

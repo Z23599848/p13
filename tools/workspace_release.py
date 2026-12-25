@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    "docs/workspace.md", "docs/operations.md", "SECURITY.md", "requirements-workspace.lock",
+    "docs/identity-and-security.md", "docs/workspace.md", "docs/operations.md", "SECURITY.md", "requirements-workspace.lock",
     "workspace/__init__.py", "workspace/__main__.py", "workspace/api.py",
     "workspace/limits.py", "workspace/store.py", "workspace/ui/index.html",
     "workspace/ui/workspace.css", "workspace/ui/workspace.js",

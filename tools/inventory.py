@@ -12,7 +12,7 @@ def inventory():
         name = re.sub(r"[-_.]+", "-",data["Name"]).lower()
         if name in {"pip","setuptools","wheel"}:
             continue
-        expression = data.get("License-Expression") or data.get("License","").split("\n")[0]
+        expression = data.get("License-Expression") or data.get("License","")
         classifiers = [c for c in data.get_all("Classifier",[]) if c.startswith("License ::")]
         if not expression and not classifiers:
             raise SystemExit("Missing licence evidence for " + name)
@@ -31,4 +31,4 @@ if __name__ == "__main__":
     (out/"licences.json").write_text(json.dumps(rows,indent=2))
     (out/"audit-input.txt").write_text("".join(f"{r['name']}=={r['version']}\n" for r in rows))
     for row in rows:
-        print(row["name"],row["version"],row["license"] or row["classifiers"])
+        print(row["name"],row["version"],row["license"].splitlines()[:1] or row["classifiers"])
