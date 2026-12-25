@@ -1,123 +1,174 @@
-// Initialize Cesium Viewer
-const viewer = new Cesium.Viewer('cesiumContainer', {
-    baseLayerPicker: true,
-    geocoder: false,
-    homeButton: true,
-    infoBox: false,
-    navigationHelpButton: false,
-    sceneModePicker: true,
-    timeline: false,
-    animation: false,
-    shouldAnimate: true,
-});
+"use strict";
 
-// Set a reliable imagery provider
-viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({
-    url: 'https://tile.openstreetmap.org/'
-}));
+const MAX_SAMPLES = 6000;
+const PHASES = new Set(["ASCENT","COAST_TO_DEPLOY","DEPLOY","COAST_DOWN","LANDING","LANDED"]);
+const NUMBER_FIELDS = ["time", "lat", "lon", "alt", "velocity"];
 
-viewer.scene.globe.enableLighting = true;
-viewer.scene.globe.show = true;
-viewer.scene.skyAtmosphere.show = true;
+function websocketURL(location) {
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+}
 
-// Custom Rocket Entity (SpaceX Falcon 9 Dimensions: 70m x 3.7m)
-const rocketEntity = viewer.entities.add({
-    name: "Falcon 9 Booster",
-    position: Cesium.Cartesian3.fromDegrees(0, 0, 0),
-    cylinder: {
-        length: 70.0,
-        topRadius: 1.85,
-        bottomRadius: 1.85,
-        material: Cesium.Color.WHITE,
-        outline: true,
-        outlineColor: Cesium.Color.BLACK
-    },
-    label: {
-        text: 'FALCON 9',
-        font: '14pt monospace',
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        outlineWidth: 2,
-        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-        pixelOffset: new Cesium.Cartesian2(0, -50),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY
+function validTelemetry(data) {
+    return Boolean(data && data.type === "telemetry" &&
+        NUMBER_FIELDS.every(key => Number.isFinite(data[key])) &&
+        PHASES.has(data.phase) && Array.isArray(data.quaternion) &&
+        data.quaternion.length === 4 && data.quaternion.every(Number.isFinite));
+}
+
+function appendBounded(list, item, max = MAX_SAMPLES) {
+    list.push(item);
+    if (list.length > max) list.splice(0, list.length - max);
+}
+
+function telemetryCSV(samples) {
+    return ["time_s,phase,latitude_deg,longitude_deg,altitude_m,speed_m_s",
+        ...samples.filter(validTelemetry).map(d =>
+            [d.time, d.phase, d.lat, d.lon, d.alt, d.velocity].join(","))].join("\n") + "\n";
+}
+
+function initialise() {
+    const el = id => document.getElementById(id);
+    const form = el("mission-form");
+    const start = el("start-btn");
+    const stop = el("stop-btn");
+    const exportButton = el("export-btn");
+    let viewer, rocket, positions = [], samples = [], socket = null;
+    let terminal = false;
+
+    function status(message, state = "info") {
+        el("status").textContent = message;
+        el("status").dataset.state = state;
     }
-});
 
-// Trajectory Line
-let trajectoryPositions = [];
-const trajectoryEntity = viewer.entities.add({
-    name: 'Trajectory',
-    polyline: {
-        positions: new Cesium.CallbackProperty(() => trajectoryPositions, false),
-        width: 4,
-        material: new Cesium.PolylineGlowMaterialProperty({
-            glowPower: 0.2,
-            color: Cesium.Color.CYAN
-        })
+    function controls(running) {
+        start.disabled = running;
+        stop.disabled = !running;
+        form.querySelectorAll("input").forEach(input => { input.disabled = running; });
     }
-});
 
-let ws = null;
-let isTracking = false;
+    try {
+        if (typeof Cesium === "undefined") throw new Error("Globe library unavailable");
+        viewer = new Cesium.Viewer("cesiumContainer", {
+            baseLayer: false, baseLayerPicker: false, geocoder: false, infoBox: false,
+            navigationHelpButton: false, timeline: false, animation: false,
+            shouldAnimate: true
+        });
+        viewer.imageryLayers.addImageryProvider(new Cesium.OpenStreetMapImageryProvider({
+            url: "https://tile.openstreetmap.org/"
+        }));
+        rocket = viewer.entities.add({
+            name: "Educational simulation vehicle",
+            position: Cesium.Cartesian3.fromDegrees(0, 0, 0),
+            cylinder: {length: 70, topRadius: 1.85, bottomRadius: 1.85,
+                material: Cesium.Color.WHITE}
+        });
+        viewer.entities.add({
+            name: "Displayed trajectory",
+            polyline: {positions: new Cesium.CallbackProperty(() => positions, false),
+                width: 3, material: Cesium.Color.CYAN}
+        });
+        el("map-status").hidden = true;
+    } catch (error) {
+        el("map-status").textContent = "Globe unavailable. Local telemetry and CSV export still work.";
+        viewer = rocket = null;
+    }
 
-document.getElementById('start-btn').addEventListener('click', () => {
-    // Get config
-    const config = {
-        launch_lat: parseFloat(document.getElementById('l_lat').value),
-        launch_lon: parseFloat(document.getElementById('l_lon').value),
-        payload_alt: parseFloat(document.getElementById('p_alt').value),
-        payload_lat: parseFloat(document.getElementById('p_lat').value),
-        payload_lon: parseFloat(document.getElementById('p_lon').value),
-        land_lat: parseFloat(document.getElementById('ld_lat').value),
-        land_lon: parseFloat(document.getElementById('ld_lon').value),
-    };
-
-    trajectoryPositions = []; // Reset trajectory
-
-    if (ws) ws.close();
-    ws = new WebSocket(`ws://${location.host}/ws`);
-
-    ws.onopen = () => {
-        document.getElementById('start-btn').textContent = "IN FLIGHT...";
-        document.getElementById('start-btn').classList.replace('bg-blue-600', 'bg-red-600');
-        ws.send(JSON.stringify(config));
-
-        // Setup camera tracking
-        viewer.trackedEntity = rocketEntity;
-        isTracking = true;
-    };
-
-    ws.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-
-        // Update dashboard
-        document.getElementById('t-phase').textContent = data.phase;
-        document.getElementById('t-time').textContent = data.time.toFixed(1) + " s";
-        document.getElementById('t-alt').textContent = Math.round(data.alt) + " m";
-        document.getElementById('t-vel').textContent = Math.round(data.velocity) + " m/s";
-
-        // Update Cesium Entities
-        const position = Cesium.Cartesian3.fromDegrees(data.lon, data.lat, data.alt);
-        rocketEntity.position = position;
-
-        // Apply quaternion [x, y, z, w] -> Cesium uses [x,y,z,w] or creates via new Cesium.Quaternion(x,y,z,w)
-        const q = data.quaternion;
-        rocketEntity.orientation = new Cesium.Quaternion(q[0], q[1], q[2], q[3]);
-
-        // Push trajectory
-        trajectoryPositions.push(position);
-
-        if (data.phase === "LANDED") {
-            document.getElementById('start-btn').textContent = "MISSION COMPLETE (RESTART)";
-            document.getElementById('start-btn').classList.replace('bg-red-600', 'bg-green-600');
-            ws.close();
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (!form.reportValidity() || socket) return;
+        const fields = {launch_lat:"l_lat",launch_lon:"l_lon",payload_alt:"p_alt",
+            payload_lat:"p_lat",payload_lon:"p_lon",land_lat:"ld_lat",land_lon:"ld_lon"};
+        const config = Object.fromEntries(Object.entries(fields).map(([key,id]) =>
+            [key,el(id).valueAsNumber]));
+        if (!Object.values(config).every(Number.isFinite)) {
+            status("Enter finite numerical values.", "error"); return;
         }
-    };
-
-    ws.onclose = () => {
-        if (document.getElementById('t-phase').textContent !== "LANDED") {
-            document.getElementById('start-btn').textContent = "CONNECTION LOST";
-            document.getElementById('start-btn').classList.replace('bg-red-600', 'bg-red-800');
+        samples = [];
+        positions = [];
+        terminal = false;
+        exportButton.disabled = true;
+        el("t-phase").textContent = "STANDBY";
+        el("t-time").textContent = "0.0 s";
+        el("t-alt").textContent = "0 m";
+        el("t-vel").textContent = "0 m/s";
+        controls(true);
+        status("Connecting to local simulator…");
+        let current;
+        try {
+            current = new WebSocket(websocketURL(window.location));
+        } catch (error) {
+            controls(false); status("Cannot open connection.", "error"); return;
         }
-    }
-});
+        socket = current;
+        current.onopen = () => {
+            if (socket !== current) return;
+            current.send(JSON.stringify(config));
+            if (viewer && rocket) viewer.trackedEntity = rocket;
+        };
+        current.onmessage = event => {
+            if (socket !== current) return;
+            let data;
+            try { data = JSON.parse(event.data); }
+            catch (_) { status("Invalid server response.", "error"); terminal = true; current.close(); return; }
+            if (data && data.type === "status") {
+                const running = data.status === "running";
+                terminal = !running;
+                const failure = !["running","finished","cancelled","limit"].includes(data.status);
+                status(String(data.message || data.status), failure ? "error" : "info");
+                if (terminal) stop.disabled = true;
+                return;
+            }
+            if (!validTelemetry(data)) {
+                status("Invalid telemetry received.", "error"); terminal = true; current.close(); return;
+            }
+            el("t-phase").textContent = data.phase;
+            el("t-time").textContent = data.time.toFixed(1) + " s";
+            el("t-alt").textContent = Math.round(data.alt).toLocaleString() + " m";
+            el("t-vel").textContent = Math.round(data.velocity).toLocaleString() + " m/s";
+            appendBounded(samples, data);
+            exportButton.disabled = false;
+            if (viewer && rocket) {
+                const position = Cesium.Cartesian3.fromDegrees(data.lon,data.lat,data.alt);
+                rocket.position = position;
+                rocket.orientation = new Cesium.Quaternion(...data.quaternion);
+                appendBounded(positions, position);
+            }
+        };
+        current.onerror = () => {
+            if (socket !== current) return;
+            terminal = true; status("Connection error.", "error"); current.close();
+        };
+        current.onclose = () => {
+            if (socket !== current) return;
+            socket = null;
+            controls(false);
+            if (!terminal) status("Connection closed before a terminal status.", "error");
+        };
+    });
+
+    stop.addEventListener("click", () => {
+        if (!socket) return;
+        stop.disabled = true;
+        if (socket.readyState === WebSocket.OPEN) {
+            status("Stopping simulation…"); socket.send("stop");
+        } else {
+            terminal = true; status("Connection cancelled."); socket.close();
+        }
+    });
+
+    exportButton.addEventListener("click", () => {
+        if (!samples.length) return;
+        const url = URL.createObjectURL(new Blob([telemetryCSV(samples)], {type:"text/csv"}));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "p13-displayed-telemetry.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+}
+
+if (typeof module !== "undefined" && module.exports) {
+    module.exports = {websocketURL, validTelemetry, appendBounded, telemetryCSV};
+} else {
+    initialise();
+}

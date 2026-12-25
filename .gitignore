@@ -3,3 +3,18 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
+
+# New simulation output; historical tracked logs are unchanged.
+/logs/
+.pytest_cache/
+.coverage
+
+/dist/
+/evidence/
+
+# Local workspace credentials and customer metadata must never be committed.
+/workspace-data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

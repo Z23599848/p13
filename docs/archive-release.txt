@@ -1,0 +1,19 @@
+p13 | Portable telemetry archive
+================================
+
+This is the read-only educational archive viewer. It has no live simulation,
+flight-control capability, external dependencies, or network connection.
+
+Extract the verified ZIP into a new directory. Open index.html in a modern
+browser. Select Synthetic demo or a local p13 dashboard CSV export. The file
+is processed in browser memory, and Clear recording clears the current view.
+
+If local file restrictions prevent scripts from loading, use a trusted local
+static-file server configured for the extracted directory and loopback only.
+Do not publish private recordings or expose the directory on a network.
+
+The ZIP contains a canonical manifest of file sizes and SHA-256 digests.
+Use tools/archive_release.py from the corresponding trusted source checkout
+to verify the ZIP and compare its source revision with the expected revision.
+An internally consistent digest is not a signature or proof of authenticity.
+This package does not establish physical model accuracy or flight fitness.

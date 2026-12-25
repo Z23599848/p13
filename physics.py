@@ -1,6 +1,7 @@
 import numpy as np
-import os
 import time
+import uuid
+from pathlib import Path
 import csv
 from scipy.spatial.transform import Rotation
 
@@ -66,8 +67,12 @@ class Phase:
         names = ["ASCENT", "COAST_TO_DEPLOY", "DEPLOY", "COAST_DOWN", "LANDING", "LANDED"]
         return names[phase] if 0 <= phase < len(names) else "UNKNOWN"
 
+class SimulationModelError(ValueError):
+    """The experimental model cannot produce valid display telemetry."""
+
+
 class RocketSimulation:
-    def __init__(self, config):
+    def __init__(self, config, log_dir="logs"):
         self.config = config
         
         # Target vectors
@@ -95,12 +100,15 @@ class RocketSimulation:
         self.t = 0.0
 
         # --- Dual Logging System ---
-        timestamp = int(time.time())
-        os.makedirs("logs", exist_ok=True)
+        timestamp = f"{int(time.time())}_{uuid.uuid4().hex}"
+        log_dir = Path(log_dir)
+        log_dir.mkdir(parents=True, exist_ok=True)
+        self.state_file = None
+        self.telemetry_file = None
         
         # 1. Vehicle Flight State (Basic trajectory & orientation)
-        self.state_path = f"logs/flight_state_{timestamp}.csv"
-        self.state_file = open(self.state_path, "w", newline="")
+        self.state_path = str(log_dir / f"flight_state_{timestamp}.csv")
+        self.state_file = open(self.state_path, "x", newline="", encoding="utf-8")
         self.state_writer = csv.writer(self.state_file)
         self.state_writer.writerow([
             "time", "phase", "lat", "lon", "alt", 
@@ -109,8 +117,12 @@ class RocketSimulation:
         ])
         
         # 2. Mission Telemetry (Detailed internal diagnostics)
-        self.telemetry_path = f"logs/mission_telemetry_{timestamp}.csv"
-        self.telemetry_file = open(self.telemetry_path, "w", newline="")
+        self.telemetry_path = str(log_dir / f"mission_telemetry_{timestamp}.csv")
+        try:
+            self.telemetry_file = open(self.telemetry_path, "x", newline="", encoding="utf-8")
+        except OSError:
+            self.close()
+            raise
         self.telemetry_writer = csv.writer(self.telemetry_file)
         self.telemetry_writer.writerow([
             "time", "mass", "thrust", "throttle",
@@ -122,6 +134,13 @@ class RocketSimulation:
             "force_drag_x", "force_drag_y", "force_drag_z",
             "target_att_x", "target_att_y", "target_att_z"
         ])
+        # Make header-only failed runs visible and independently inspectable.
+        try:
+            self.state_file.flush()
+            self.telemetry_file.flush()
+        except OSError:
+            self.close()
+            raise
 
     def get_inertia(self):
         """Dynamic moments of inertia based on current mass."""
@@ -130,8 +149,24 @@ class RocketSimulation:
         izz = idx
         return idx, iyy, izz
 
+    def display_orientation(self):
+        """Reject invalid orientation data; never repair the flight model here."""
+        matrix = self.R_world_body
+        if (matrix.shape != (3, 3) or not np.isfinite(matrix).all()
+                or np.linalg.det(matrix) <= 0):
+            raise SimulationModelError(
+                "The experimental model produced an invalid orientation frame."
+            )
+        try:
+            return Rotation.from_matrix(matrix)
+        except ValueError as exc:
+            raise SimulationModelError(
+                "The experimental model produced an invalid orientation frame."
+            ) from exc
+
     def step(self):
         """Advances the simulation by one timestep and returns telemetry."""
+        self.display_orientation()
         if self.current_phase == Phase.LANDED:
             return self._get_telemetry()
 
@@ -323,7 +358,7 @@ class RocketSimulation:
 
         # --- Handle Logging ---
         lat, lon, log_alt = ecef_to_latlon(self.pos)
-        rot = Rotation.from_matrix(self.R_world_body)
+        rot = self.display_orientation()
         q = rot.as_quat() # [x, y, z, w]
         
         # 1. Write Flight State
@@ -354,21 +389,29 @@ class RocketSimulation:
             self.vel *= 0.0
             
         if self.current_phase == Phase.LANDED:
-            if hasattr(self, 'state_file') and self.state_file:
-                self.state_file.close()
-                self.state_file = None
-            if hasattr(self, 'telemetry_file') and self.telemetry_file:
-                self.telemetry_file.close()
-                self.telemetry_file = None
+            self.close()
 
         self.t += dt
         return self._get_telemetry()
+
+    def close(self):
+        """Release both log handles, including cancelled or failed runs."""
+        try:
+            if self.state_file is not None:
+                self.state_file.close()
+        finally:
+            self.state_file = None
+            try:
+                if self.telemetry_file is not None:
+                    self.telemetry_file.close()
+            finally:
+                self.telemetry_file = None
 
     def _get_telemetry(self):
         lat, lon, alt = ecef_to_latlon(self.pos)
         
         # Scipy quaternion format is [x, y, z, w]
-        rot = Rotation.from_matrix(self.R_world_body)
+        rot = self.display_orientation()
         quat = rot.as_quat().tolist()
         
         return {
