@@ -6,7 +6,7 @@ const {resolve} = require("node:path");
 async function audit(page) {
   const violations = await page.evaluate(async () => {
     const result = await window.axe.run(document, {runOnly:["wcag2a","wcag2aa","wcag21aa"]});
-    return result.violations.map(v => [v.id,v.nodes.map(n=>n.target)]);
+    return result.violations.map(v => [v.id,v.nodes.map(n=>[n.target,n.failureSummary])]);
   });
   expect(violations).toEqual([]);
   expect(await page.evaluate(()=> document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -33,7 +33,10 @@ test("keyboard, empty state, scoped changes and sign-out",async ({page}, info) =
   await enter(keys.Alpha);
   await expect(page.locator("#listHeading")).toBeFocused();
   await page.getByLabel("Record title").fill(label);
+  const result = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/v1/records"));
   await page.getByText("Create draft").click();
+  expect((await result).status()).toBe(201);
+  await expect(page.getByRole("status")).toHaveText("Draft created.");
   await page.getByRole("button",{name:label,exact:true}).click();
   await expect(page.locator("#name")).toBeFocused();
   await audit(page);

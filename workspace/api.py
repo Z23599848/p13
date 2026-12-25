@@ -73,7 +73,7 @@ def create_app(store: Store, limits=None):
                 response = JSONResponse({"detail":"Workspace unavailable"},status_code=503)
         response.headers.update({
             "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
-            "Referrer-Policy":"no-referrer", "X-Frame-Options":"DENY",
+            "Referrer-Policy":"same-origin", "X-Frame-Options":"DENY",
             "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; "
                 "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
         })
