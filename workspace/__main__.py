@@ -2,7 +2,7 @@
 import argparse
 import json
 from pathlib import Path
-from .store import Store, Missing, Forbidden
+from .store import DEFAULT_HOURS, Store, Missing, Forbidden
 
 
 def main():
@@ -16,6 +16,12 @@ def main():
     member.add_argument("tenant")
     member.add_argument("name")
     member.add_argument("role",choices=["viewer","editor","admin"])
+    rotate = sub.add_parser("rotate", help="Replace an active or expired member credential")
+    rotate.add_argument("tenant")
+    rotate.add_argument("member")
+    for command in (member, rotate):
+        command.add_argument("--hours", type=int, default=DEFAULT_HOURS,
+                             help="Credential lifetime in hours (1-168, default 8)")
     revoke = sub.add_parser("revoke")
     revoke.add_argument("tenant")
     revoke.add_argument("member")
@@ -44,8 +50,12 @@ def main():
             print(json.dumps(store.history(args.tenant)))
         elif args.cmd == "tenant":
             print(store.create_tenant(args.name))
-        elif args.cmd == "member":
-            member_id, token = store.provision(args.tenant,args.name,args.role)
+        elif args.cmd in ("member", "rotate"):
+            if args.cmd == "rotate":
+                member_id = args.member
+                token = store.rotate(args.tenant, member_id, args.hours)
+            else:
+                member_id, token = store.provision(args.tenant,args.name,args.role,args.hours)
             # One-time display to the local operator. Do not log or redirect
             # into a repository, shared transcript or automation output.
             print(json.dumps({"member":member_id,"token":token}))

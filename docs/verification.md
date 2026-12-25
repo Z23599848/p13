@@ -59,6 +59,11 @@ The fixture creates unrelated synthetic organisations, writes ephemeral
 access keys with restricted permissions and never uploads the key file.
 Do not enable browser traces or capture authorization headers.
 
+The extended suite also exercises organisation totals, filtering, archive
+confirmation, cancellation by Escape, warning before idle sign-out and
+session extension on both viewports. It advances a test clock to check
+timeouts without a real 15-minute delay.
+
 Manual gate still open. A reviewer should use a screen reader and keyboard
 to check the skip link, sign-in failure and recovery, initial list focus,
 title and state announcements, record details, audit changes, sign-out

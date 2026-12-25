@@ -48,7 +48,15 @@ Use the returned tenant identifier in the next local operator command:
     python -m workspace --db workspace-data/registry.sqlite member TENANT_ID "Local editor" editor
     python -m workspace --db workspace-data/registry.sqlite serve
 
-The member command displays a newly generated credential once. Do not share,
+New keys last eight hours by default. Both member and rotate accept
+`--hours` from 1 through 168. The operator can replace a key without
+changing the member ID, role or audit history, even after expiry.
+
+    python -m workspace --db workspace-data/registry.sqlite rotate TENANT_ID MEMBER_ID --hours 8
+
+Rotation invalidates the previous key in the same transaction as its
+audit entry. It cannot restore revoked members or bypass suspension.
+The member and rotate commands display the new credential once. Do not share,
 commit, log or paste it into an untrusted application. Revoke a member with:
 
     python -m workspace --db workspace-data/registry.sqlite revoke TENANT_ID MEMBER_ID
@@ -57,7 +65,18 @@ Visit http://127.0.0.1:8001/ and enter the local member credential.
 Sign out before changing organisation. The UI keeps the credential in memory
 and clears records, forms and pending responses on sign-out or navigation.
 Use a private browser profile without password saving or extensions.
-The dashboard lists 12 records per page. Select a title for details. Editors
+The dashboard displays the key expiry in local time. After 14 minutes
+without a keypress or click, it warns before clearing the view at 15 minutes.
+This browser timeout does not revoke the key. The API independently enforces
+its absolute expiry. A locked or suspended browser may defer clearing until
+the tab resumes. Use Sign out before leaving a shared device.
+
+The dashboard lists 12 records per page. Apply filters searches all titles
+within your organisation, with optional category and state. The three totals
+cover all organisation records. The result count reflects filters. Clearing
+filters or creating a new record returns to the first unfiltered page.
+Select a title for details. Archival requires confirmation and is permanent.
+Editors
 can create drafts. Admins can archive, view activity and change display labels.
 The record snapshot retains the label and version applied at creation.
 
@@ -69,7 +88,10 @@ experimental simulator remain separate.
 ## Local operator lifecycle
 
 Run init to upgrade an existing local preview only after a verified backup.
-See [recovery and release](operations.md). Unknown schema versions are rejected.
+See [recovery and release](operations.md). SQLite schema v3 gives previously non-revoked legacy keys a one-time
+eight-hour grace period starting at migration. Running init again does
+not extend expiry. Rotate keys before handing access back to members.
+Unknown schema versions are rejected.
 Use a dedicated operator account and synthetic identifiers only.
 
     python -m workspace --db workspace-data/registry.sqlite configure TENANT_ID name "Sample"
@@ -93,14 +115,21 @@ Revoke and reprovision instead of elevating a potentially compromised key.
 | GET | /healthz and /readyz | Process and schema probes |
 | GET | /v1/templates | Seven current category labels and versions |
 | PUT | /v1/templates/{category} | Admin only, JSON label of 1-48 characters, at most 100 versions including default |
-| GET | /v1/me | Authenticated membership |
+| GET | /v1/me | Authenticated membership and expires_at (Unix seconds) |
+| POST | /v1/records/search | Read-only filtered page, match count, effective offset and organisation totals |
 | GET | /v1/records | Tenant records; limit 1-100, offset 0-100000 |
 | GET | /v1/records/{id} | Own tenant record |
 | POST | /v1/records | Create administrative draft; JSON title and category only |
 | POST | /v1/records/{id}/archive | Archive own record (admin) |
 | GET | /v1/audit | Last 100 own tenant events (admin) |
 
-Request bodies for creation and labels are capped at 4096 bytes. Extra keys, duplicate
+Search accepts a JSON object with exactly query (up to 120 characters),
+state, category, limit (1-100) and offset (0-100000). Empty strings disable
+the corresponding filters. Title matching uses Unicode case folding with
+literal punctuation. Search text stays out of URLs. Scope comes exclusively
+from the credential.
+
+Request bodies for search, creation and labels are capped at 4096 bytes. Extra keys, duplicate
 keys, unknown categories and malformed titles are rejected. Authentication
 and scoped authorization are required for access. A record outside the
 authenticated tenant returns 404. No physical action is performed.

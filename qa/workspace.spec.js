@@ -41,7 +41,21 @@ test("keyboard, empty state, scoped changes and sign-out",async ({page}, info) =
   await expect(page.locator("#name")).toBeFocused();
   await audit(page);
   await page.getByText("Archive record").click();
+  await expect(page.getByRole("dialog")).toContainText(label);
+  await expect(page.getByRole("button",{name:"Cancel"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.getByText("Archive record").click();
+  await page.getByText("Confirm archive").click();
   await expect(page.getByRole("status")).toHaveText("Record archived.");
+  await page.getByLabel("Search titles").fill(label.toUpperCase());
+  await page.getByLabel("State",{exact:true}).selectOption("draft");
+  await page.getByText("Apply filters").click();
+  await expect(page.locator("#records")).toContainText("No matches");
+  await page.getByLabel("State",{exact:true}).selectOption("archived");
+  await page.getByText("Apply filters").click();
+  await expect(page.locator("#matches")).toHaveText("Showing 1 to 1 of 1");
+  await expect(page.locator("#records")).toContainText(label);
   await page.getByText("Load audit events").click();
   await expect(page.locator("#events")).toContainText("archive");
   expect(await page.evaluate(()=>localStorage.length + sessionStorage.length)).toBe(0);
@@ -49,6 +63,8 @@ test("keyboard, empty state, scoped changes and sign-out",async ({page}, info) =
   await expect(input).toBeFocused();
   await enter(keys.Beta);
   await expect(page.getByText("No records yet.")).toBeVisible();
+  await expect(page.locator("#total")).toHaveText("0");
+  await expect(page.getByLabel("Search titles")).toHaveValue("");
   await expect(page.locator("#create")).toBeHidden();
   await expect(page.locator("#history")).toBeHidden();
   await expect(page.locator("body")).not.toContainText(label);
@@ -67,4 +83,25 @@ test("archive keyboard and contrast",async ({page}) => {
   await audit(page);
   await page.locator("#clear").click();
   await expect(page.locator("#empty")).toBeVisible();
+});
+
+test("idle timeout clears the dashboard and permits an extension",async ({page}) => {
+  const keys = JSON.parse(readFileSync(process.env.P13_FIXTURE,"utf8"));
+  await page.clock.install();
+  await page.goto("/");
+  const input = page.getByLabel("Member credential");
+  await input.fill(keys.Beta);
+  await input.press("Enter");
+  await expect(page.locator("#listHeading")).toBeFocused();
+  await page.clock.fastForward(14 * 60 * 1000 + 1000);
+  await expect(page.locator("#warning")).toBeVisible();
+  await page.getByRole("button",{name:"Stay signed in"}).click();
+  await expect(page.locator("#warning")).toBeHidden();
+  await page.clock.fastForward(2 * 60 * 1000);
+  await expect(page.locator("#desk")).toBeVisible();
+  await page.clock.fastForward(14 * 60 * 1000);
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("status")).toContainText("inactivity");
+  await expect(page.locator("#total")).toBeEmpty();
+  await expect(page.locator("#access")).toBeEmpty();
 });

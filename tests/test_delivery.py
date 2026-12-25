@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from workspace.api import create_app
 from workspace.limits import Limits
-from workspace.store import Store, SCHEMA, Forbidden, Denied, Missing, digest
+from workspace.store import Store, SCHEMA, MIGRATION, Forbidden, Denied, Missing, digest
 
 
 class DeliveryTests(unittest.TestCase):
@@ -139,3 +139,102 @@ class DeliveryTests(unittest.TestCase):
             results = list(pool.map(limits.retry_after,actors))
         self.assertEqual(results.count(0),70)
         self.assertEqual(results.count(53),430)
+
+    def test_expiry_and_rotation(self):
+        now = [1000]
+        s = Store(self.store.path, clock=lambda: now[0])
+        member, first = s.provision(self.a,"Editor","editor",1)
+        self.assertEqual(s.identity(first)["expires_at"],4600)
+        now[0] = 4599
+        self.assertEqual(s.identity(first)["id"],member)
+        now[0] += 1
+        with self.assertRaises(Denied):
+            s.create_record(first,"Expired","other")
+        with self.assertRaises(Missing):
+            s.rotate(self.b,member)
+        second = s.rotate(self.a,member)
+        with self.assertRaises(Denied):
+            s.identity(first)
+        self.assertEqual(s.identity(second)["role"],"editor")
+        self.assertEqual(s.identity(second)["expires_at"],4600+8*3600)
+        third = s.rotate(self.a,member)
+        with self.assertRaises(Denied):
+            s.identity(second)
+        self.assertEqual(s.identity(third)["id"],member)
+        self.assertEqual(s.history(self.a)[0]["action"],"rotate")
+        self.assertNotIn(third.encode(),s.path.read_bytes())
+        s.revoke(self.a,member)
+        with self.assertRaises(Missing):
+            s.rotate(self.a,member)
+
+    def test_rotation_bounds_and_rollback(self):
+        s = self.store
+        for value in (True,0,169,-1,1.5):
+            with self.assertRaises(ValueError):
+                s.rotate(self.a,self.admin,value)
+        s.configure(self.a,"state","suspended")
+        with self.assertRaises(Forbidden):
+            s.rotate(self.a,self.admin)
+        s.configure(self.a,"state","active")
+        with s.transaction(write=True) as conn:
+            conn.execute("CREATE TRIGGER no_rotation BEFORE INSERT ON changes "
+                         "BEGIN SELECT RAISE(ABORT, 'audit failure'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            s.rotate(self.a,self.admin)
+        self.assertEqual(s.identity(self.key)["id"],self.admin)
+
+    def test_version_two_expiry_does_not_slide(self):
+        now = [1000]
+        old = Store(self.store.path.parent/"old.sqlite",clock=lambda:now[0])
+        with old.transaction() as conn:
+            conn.executescript(SCHEMA+MIGRATION)
+            conn.execute("INSERT INTO tenants(id,name) VALUES('a','Sample')")
+            conn.execute("INSERT INTO members VALUES('m','a','M','viewer',?,0)",(digest(self.read),))
+        self.assertFalse(old.ready())
+        old.initialise()
+        self.assertTrue(old.ready())
+        expected = 1000 + 8 * 3600
+        self.assertEqual(old.identity(self.read)["expires_at"],expected)
+        now[0] = expected
+        old.initialise()
+        with self.assertRaises(Denied):
+            old.identity(self.read)
+
+    def search(self, token, **overrides):
+        body = {"query":"","category":"","state":"","limit":12,"offset":0,**overrides}
+        return self.client.post("/v1/records/search", headers=self.auth(token), json=body)
+
+    def test_search_and_summary_are_scoped(self):
+        s = self.store
+        one = s.create_record(self.key,"Straße 20%_A","education")
+        s.create_record(self.key,"Street 2000A","education")
+        s.create_record(self.other,"Hidden 20%_A","education")
+        s.archive_record(self.key,one)
+        data = self.search(self.read, query="STRASSE 20%_a", state="archived",
+                           category="education").json()
+        self.assertEqual(data["summary"],{"draft":1,"archived":1})
+        self.assertEqual(data["matched"],1)
+        self.assertEqual(data["records"][0]["id"],one)
+        self.assertEqual(self.search(self.read,query="%_").json()["matched"],1)
+        self.assertEqual(self.search(self.other,state="archived").json()["matched"],0)
+        self.assertEqual(self.search(self.read,category="other").json()["matched"],0)
+        self.assertEqual(self.search(self.read,query="Hidden").json()["matched"],0)
+        self.assertEqual(self.search(self.other).json()["summary"],{"draft":1,"archived":0})
+
+    def test_search_paging_and_last_draft(self):
+        for i in range(13):
+            self.store.create_record(self.key,"Report "+str(i),"research")
+        page = self.search(self.key,state="draft",offset=12).json()
+        self.assertEqual(len(page["records"]),1)
+        self.store.archive_record(self.key,page["records"][0]["id"])
+        page = self.search(self.key,state="draft",offset=12).json()
+        self.assertEqual(page["offset"],0)
+        self.assertEqual(page["matched"],12)
+        self.assertEqual(len(page["records"]),12)
+
+    def test_search_bounds_and_auth(self):
+        for bad in [{"limit":True},{"offset":-1},{"query":"x"*121},{"query":None},
+                    {"category":[]},{"state":"unknown"},{"tenant_id":self.b}]:
+            self.assertEqual(self.search(self.key,**bad).status_code,400)
+        self.store.revoke(self.a,self.admin)
+        self.assertEqual(self.search(self.key).status_code,401)

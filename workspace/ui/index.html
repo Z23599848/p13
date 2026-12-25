@@ -18,9 +18,27 @@
       <button class="primary">Sign in</button>
     </form>
     <div id="desk" hidden>
-      <div class="grid">
+      <p id="access"></p>
+      <div id="warning" role="alert" hidden>
+        Signing out in one minute due to inactivity.
+        <button id="stay">Stay signed in</button>
+      </div>
+      <dl class="summary" aria-label="Organisation totals">
+        <div><dt>All records</dt><dd id="total"></dd></div>
+        <div><dt>Drafts</dt><dd id="drafts"></dd></div>
+        <div><dt>Archived</dt><dd id="archived"></dd></div>
+      </dl>
+      <form id="filters" role="search" aria-label="Filter records" autocomplete="off">
+        <label>Search titles<input id="query" type="search" maxlength="120" placeholder="Search all records"></label>
+        <label>State<select id="state"><option value="">All states</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+        <label>Filter category<select id="filterCategory"></select></label>
+        <button class="primary">Apply filters</button>
+        <button id="clear" type="button">Clear</button>
+      </form>
+      <div class="grid" id="grid">
         <section>
           <h2 tabindex="-1" id="listHeading">Records</h2>
+          <p id="matches" aria-live="polite"></p>
           <ul id="records"></ul>
           <nav aria-label="Record pages"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav>
         </section>
@@ -29,6 +47,12 @@
             <h2 id="name" tabindex="-1"></h2>
             <p id="meta"></p>
             <button id="archive" hidden>Archive record</button>
+            <dialog id="confirmation" aria-labelledby="confirmHeading" aria-describedby="confirmText">
+              <h2 id="confirmHeading">Archive this record?</h2>
+              <p id="confirmText"></p>
+              <button id="cancel" autofocus>Cancel</button>
+              <button id="confirmArchive" class="primary">Confirm archive</button>
+            </dialog>
           </section>
           <form id="create">
             <h2>New draft</h2>

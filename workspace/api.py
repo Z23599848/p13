@@ -51,7 +51,7 @@ async def payload(request, fields):
 
 
 def create_app(store: Store, limits=None):
-    app = FastAPI(title="P13 workspace registry", version="0.2.0",
+    app = FastAPI(title="P13 workspace registry", version="0.3.0",
                   docs_url=None, redoc_url=None, openapi_url=None)
     limits = limits or Limits()
 
@@ -133,6 +133,12 @@ def create_app(store: Store, limits=None):
     def listing(request: Request, limit: int = Query(100, ge=1, le=100),
                 offset: int = Query(0, ge=0, le=100000)):
         return {"records":store.list_records(token(request),limit,offset)}
+
+    @api.post("/records/search")
+    async def search(request: Request):
+        fields = {"query", "state", "category", "limit", "offset"}
+        body = await asyncio.wait_for(payload(request, fields), timeout=5)
+        return await run_in_threadpool(store.search, token(request), **body)
 
     @api.get("/records/{record}")
     def get_record(record: str, request: Request):

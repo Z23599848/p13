@@ -29,3 +29,27 @@ li button { text-align:left; color:#89f4de }
 nav { margin-top:1rem; flex-wrap:wrap }
 footer { font-size:.92rem; margin-top:1.6rem }
 @media(max-width:740px) { .grid { display:block } }
+
+#access { font-size:.9rem; margin:-1.4rem 0 1.6rem }
+#warning,dialog { padding:1.2rem; border:1px solid #ffce66; background:#202b40; color:#fff; border-radius:14px }
+#warning { margin-bottom:1rem }
+dialog { max-width:min(26rem,90vw); overflow-wrap:anywhere }
+dialog::backdrop { background:rgba(4,9,16,.78) }
+.summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(.45rem,1.6vw,1rem); margin:0 0 1rem }
+.summary div { padding:clamp(.6rem,2vw,1.4rem); border-radius:14px; background:#14233a; border:1px solid #354866 }
+.summary dt { color:#c6d4e9; font-weight:600; font-size:clamp(.8rem,2vw,1rem) }
+.summary dd { margin:.25rem 0 0; font-size:clamp(1.5rem,4vw,2.2rem); font-weight:700; font-variant-numeric:tabular-nums }
+#drafts { color:#66e6cf }
+#archived { color:#b5c5ed }
+#filters { display:grid; grid-template-columns:2fr 1fr 1.25fr auto auto; gap:.9rem; align-items:end }
+#filters label { min-width:0; margin:0 }
+#matches { font-size:.9rem }
+#records button[aria-current=true] { background:#17413f; border-color:#66e6cf }
+#records small { padding:.2rem .55rem; border-radius:12px; color:#c7d5ff; background:#283956; margin-left:.4rem }
+#records small.draft { color:#92f3de; background:#10403d }
+#grid.viewer:has(#detail[hidden]) { grid-template-columns:1fr }
+#grid.viewer:has(#detail[hidden]) > div { display:none }
+@media(max-width:900px) {
+  #filters { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #filters label:first-child { grid-column:1/-1 }
+}

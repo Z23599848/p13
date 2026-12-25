@@ -2,8 +2,9 @@
 
 ## P13-012 · Proposed enterprise identity
 
-The current preview uses manually provisioned opaque credentials. These have
-no automatic expiry or MFA. Use disposable synthetic accounts only. The
+The current preview uses manually provisioned opaque credentials. The API enforces
+an eight-hour default lifetime. Operators can rotate keys. The dashboard
+clears idle sessions after 15 minutes. There is no MFA or provider login. Use disposable synthetic accounts only. The
 following design is a prerequisite for shared use, not a deployed provider.
 
 1. Keep OIDC configuration server-side. Pre-approve each issuer, client,

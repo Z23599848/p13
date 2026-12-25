@@ -149,6 +149,18 @@
         {
           "path": "tests/test_workspace.py",
           "name": "test_audit_has_no_global_sequence_or_other_tenant_identity"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_search_and_summary_are_scoped"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_search_paging_and_last_draft"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_search_bounds_and_auth"
         }
       ]
     },
@@ -168,6 +180,18 @@
         {
           "path": "tests/test_workspace.py",
           "name": "test_audit_failure_rolls_back_record"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_expiry_and_rotation"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_rotation_bounds_and_rollback"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_version_two_expiry_does_not_slide"
         }
       ]
     },
