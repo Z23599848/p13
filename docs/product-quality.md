@@ -11,7 +11,7 @@ with any external standard.
 | SW-02 | Reject the known invalid experimental orientation, release handles | real-model rejection tests | CI |
 | SW-03 | Separate service health from model validation | test_read_only_archive_and_security_headers | CI |
 | SW-04 | Local read-only archive, no uploads or command channel | replay.html CSP, replay.js inspection, server header test | CI plus browser review |
-| SW-05 | Strict bounded CSV parsing, malformed input rejected | tests/replay.test.cjs | CI |
+| SW-05 | Bounded CSV, ULog and DataFlash parsing with upstream comparisons | tests/replay.test.cjs, tests/controller-logs.test.cjs, tools/check_controller_logs.py | CI |
 | SW-06 | Bound the rendered archive to 50 rows, preserve order | pageFor tests | CI plus browser review |
 | SW-07 | Keyboard and screen-reader access, responsive layout | Chrome/Firefox viewport, keyboard and axe tests | human screen-reader review pending |
 | SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | hash locks and CI inventory, CycloneDX and advisory checks; redistribution review pending |
@@ -33,7 +33,7 @@ with any external standard.
 
 ## Architecture boundary
 
-The archive reads local CSV text into browser memory and renders a bounded
+The archive reads CSV, ULog and DataFlash into browser memory and renders a bounded
 table. It intentionally has no socket, network request, map, navigation,
 control algorithm or external SDK. The live legacy model and its WebSocket
 service are separate. No archive data is transmitted to them.

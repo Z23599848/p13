@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>p13 | Data laboratory</title>
   <link rel="stylesheet" href="./replay.css">
+  <script defer src="./controller-logs.js"></script>
   <script defer src="./replay.js"></script>
 </head>
 <body>
@@ -26,24 +27,44 @@
       <div class="side-label">RECORDING</div>
       <section class="load-panel" aria-labelledby="load-heading">
         <h2 id="load-heading">Load data</h2>
-        <p class="muted">Dashboard CSV only. Up to 1 MiB and 6,000 records.</p>
-        <label class="file-label" for="file">Choose local CSV</label>
-        <input id="file" type="file" accept=".csv,text/csv">
+        <p class="muted">PX4 ULog (.ulg) or ArduPilot DataFlash (.bin) up to 32 MiB. P13 CSV up to 1 MiB. Up to 6,000 usable samples.</p>
+        <label class="file-label" for="file">Choose a local recording</label>
+        <input id="file" type="file" accept=".csv,.ulg,.bin,text/csv">
         <button id="demo" class="primary" type="button">Load synthetic demo</button>
-        <button id="clear" class="quiet" type="button">Clear recording</button>
+        <button id="clear" class="quiet" type="button">Clear all recordings</button>
       </section>
       <div class="side-label">SAFETY BOUNDARY</div>
       <p class="side-note">Read-only. No control channel, network connection or live vehicle integration.</p>
     </aside>
     <main id="workspace" tabindex="-1">
-      <div class="heading"><div><p class="eyebrow">WORKSPACE / ARCHIVE</p><h1>Data laboratory</h1><p class="lead">Inspect previously exported records in an isolated local workspace.</p></div><span class="edition">EDUCATIONAL EDITION</span></div>
+      <div class="heading"><div><p class="eyebrow">WORKSPACE / ARCHIVE</p><h1>Data laboratory</h1><p class="lead">Compare PX4, ArduPilot and P13 recordings without uploading files.</p></div><span class="edition">EDUCATIONAL EDITION</span></div>
       <div class="assurance" aria-label="Archive properties">
         <div><span>RECORDS</span><strong id="count">0</strong><small>Validated structure</small></div>
-        <div><span>IMPORT SIZE</span><strong id="bytes">—</strong><small>Maximum 1 MiB</small></div>
-        <div><span>DATA SOURCE</span><strong id="source">None</strong><small>Browser memory only</small></div>
+        <div><span>IMPORT SIZE</span><strong id="bytes">—</strong><small>Local file only</small></div>
+        <div><span>ACTIVE SOURCE</span><strong id="source">None</strong><small>Browser memory only</small></div>
         <div><span>VALIDATION</span><strong id="quality">Awaiting data</strong><small>Format, not physical accuracy</small></div>
       </div>
       <p id="notice" class="notice" role="status" aria-live="polite" data-state="info">No recording loaded. Choose a local file or the synthetic demonstration.</p>
+      <section id="compare" class="panel comparison" aria-labelledby="chartHeading">
+        <div class="panel-heading">
+          <div><p class="eyebrow">FLIGHT LOGS / READ ONLY</p><h2 id="chartHeading">Recording comparison</h2></div>
+          <div class="actions">
+            <button class="quiet" id="examples">Compare examples</button>
+            <button class="primary" id="pin" disabled>Set reference</button>
+            <button class="quiet" id="unpin" hidden>Remove reference</button>
+          </div>
+        </div>
+        <div class="compare-body">
+          <div class="formats"><span>PX4 / .ulg</span><span>ArduPilot / .bin</span><span>P13 / .csv</span></div>
+          <p class="muted" id="help">Load a log, set it as the reference, then open another to compare. Each trace starts at its first usable sample.</p>
+          <div id="legend" aria-live="polite"></div>
+          <div id="plots" hidden>
+            <figure><figcaption>Altitude (m)</figcaption><svg id="altitude" role="img" aria-label="Recorded altitude by elapsed time" viewBox="0 0 460 155"></svg></figure>
+            <figure><figcaption>Speed (m/s)</figcaption><svg id="speed" role="img" aria-label="Recorded speed by elapsed time" viewBox="0 0 460 155"></svg></figure>
+          </div>
+          <p class="muted" id="basis" hidden>Recorded values only. GPS altitude references and speed definitions can differ. Gaps may include rejected samples. Lines connect observations, without synchronising clocks.</p>
+        </div>
+      </section>
       <div class="workspace-grid">
         <section class="panel records-panel" aria-labelledby="archive-heading">
           <div class="panel-heading"><div><p class="eyebrow">01 / DATA</p><h2 id="archive-heading">Record explorer</h2></div><span id="summary" class="counter">0 records</span></div>
@@ -55,10 +76,10 @@
           <div class="table-wrap" tabindex="0" aria-label="Recorded sample table">
             <table id="record-table">
               <caption>Values as recorded, not validated physical measurements</caption>
-              <thead><tr><th scope="col">Sample</th><th scope="col">Time (s)</th><th scope="col">Phase label</th><th scope="col">Altitude (m)</th><th scope="col">Speed (m/s)</th></tr></thead>
+              <thead><tr><th scope="col">Sample</th><th scope="col">Time (s)</th><th scope="col">Phase / GPS fix</th><th scope="col">Altitude (m)</th><th scope="col">Speed (m/s)</th></tr></thead>
               <tbody id="rows"></tbody>
             </table>
-            <div id="empty" class="empty"><span aria-hidden="true" class="empty-icon">▤</span><strong>No records to display</strong><p>Import a CSV or load the demo.</p></div>
+            <div id="empty" class="empty"><span aria-hidden="true" class="empty-icon">▤</span><strong>No records to display</strong><p>Import a log or load the demo.</p></div>
           </div>
           <nav class="pager" aria-label="Archive pages">
             <button id="previous" class="quiet" type="button" disabled>Previous</button><span id="page" aria-live="polite">Page 0 of 0</span><button id="next" class="quiet" type="button" disabled>Next</button>
@@ -71,7 +92,7 @@
           <dl class="inspect-fields">
             <div><dt>Sample number</dt><dd id="detail-index">—</dd></div>
             <div><dt>Recorded time (s)</dt><dd id="detail-time">—</dd></div>
-            <div><dt>Phase label</dt><dd id="detail-phase">—</dd></div>
+            <div><dt>Phase / GPS fix</dt><dd id="detail-phase">—</dd></div>
             <div><dt>Recorded altitude (m)</dt><dd id="detail-alt">—</dd></div>
             <div><dt>Recorded speed (m/s)</dt><dd id="detail-speed">—</dd></div>
           </dl>

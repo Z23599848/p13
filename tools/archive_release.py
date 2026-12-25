@@ -22,6 +22,7 @@ MAX_PACKAGE = 1024 * 1024
 SOURCE_MAP = {"index.html": "web/replay.html",
               "replay.css": "web/replay.css",
               "replay.js": "web/replay.js",
+              "controller-logs.js": "web/controller-logs.js",
               "README.txt": "docs/archive-release.txt"}
 MEMBERS = frozenset((*SOURCE_MAP, "manifest.json"))
 REVISION = re.compile(r"[0-9a-f]{40}")

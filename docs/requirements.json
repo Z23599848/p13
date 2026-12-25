@@ -68,7 +68,7 @@
     },
     {
       "id": "SW-05",
-      "requirement": "Reject malformed and oversized CSV data.",
+      "requirement": "Validate bounded CSV and supported controller recordings.",
       "status": "automated",
       "tests": [
         {
@@ -78,6 +78,14 @@
         {
           "path": "tests/replay.test.cjs",
           "name": "file byte and row limits are enforced"
+        },
+        {
+          "path": "tests/controller-logs.test.cjs",
+          "name": "controller readers reject incomplete GPS frames, unsupported headers and invalid layouts"
+        },
+        {
+          "path": "tests/controller-logs.test.cjs",
+          "name": "GPS filters exclude invalid readings and apply strict resource limits"
         }
       ]
     },
