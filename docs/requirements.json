@@ -176,6 +176,66 @@
       "requirement": "Independently review production identity, tenancy, retention and deployment.",
       "status": "manual_pending",
       "tests": []
+    },
+    {
+      "id": "SW-13",
+      "requirement": "Apply tenant lifecycle, label history and legacy upgrade rules.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_lifecycle_and_operator_attribution"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_template_snapshot_and_permissions"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_legacy_upgrade_repeat_and_unknown_version"
+        }
+      ]
+    },
+    {
+      "id": "SW-14",
+      "requirement": "Enforce local quotas concurrently without revealing other tenants.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_member_and_tenant_windows"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_concurrent_quota"
+        }
+      ]
+    },
+    {
+      "id": "SW-15",
+      "requirement": "Serve only same-origin workspace assets and report redacted service status.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_same_origin_assets_and_errors"
+        },
+        {
+          "path": "tests/test_delivery.py",
+          "name": "test_availability_and_redaction"
+        }
+      ]
+    },
+    {
+      "id": "SW-16",
+      "requirement": "Build a repeatable source-only workspace bundle.",
+      "status": "automated",
+      "tests": [
+        {
+          "path": "tests/test_workspace_bundle.py",
+          "name": "test_deterministic_workspace_only"
+        }
+      ]
     }
   ]
 }

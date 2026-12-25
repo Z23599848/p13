@@ -36,7 +36,8 @@ server derives the tenant from authentication, not request data.
 
 Use a trusted Linux checkout and Python 3.12 virtual environment. Install
 with `python -m pip install --require-hashes -r requirements-workspace.lock`.
-Use a native POSIX filesystem. Windows mode bits do not enforce this policy. Initialise a new private database directory owned by the
+Use a native POSIX filesystem. Windows mode bits do not enforce this policy.
+Initialise a new private database directory owned by the
 operator, with mode 0700:
 
     python -m workspace --db workspace-data/registry.sqlite init
@@ -91,7 +92,7 @@ Revoke and reprovision instead of elevating a potentially compromised key.
 |---|---|---|
 | GET | /healthz and /readyz | Process and schema probes |
 | GET | /v1/templates | Seven current category labels and versions |
-| PUT | /v1/templates/{category} | Admin only, JSON label of 1–48 characters, at most 100 versions including default |
+| PUT | /v1/templates/{category} | Admin only, JSON label of 1-48 characters, at most 100 versions including default |
 | GET | /v1/me | Authenticated membership |
 | GET | /v1/records | Tenant records; limit 1-100, offset 0-100000 |
 | GET | /v1/records/{id} | Own tenant record |

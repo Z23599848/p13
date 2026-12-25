@@ -51,8 +51,8 @@ certification. The service and isolated browser were stopped after the test.
 
 ## Executable traceability and portable release
 
-The machine-readable registry in requirements.json links seven automated
-requirements to named Python and Node tests, explicitly records two
+The machine-readable registry in requirements.json links thirteen automated
+requirements to named Python and Node tests, explicitly records three
 manual review gates and one blocked model gate. Run python -m
 tools.traceability to check the references. This is not test execution,
 coverage or evidence of certification. The CI matrix performs the tests
@@ -89,3 +89,5 @@ See [UI design and browser smoke evidence](ui-design.md) for the redesigned arch
 ## Workspace isolation preview
 
 See [workspace architecture and validation](workspace.md). Tenant isolation is tested at the application layer; independent review, production tenancy, identity management and deployment gates remain open. The portable archive package does not include the workspace service.
+
+See [browser evidence and dependency scope](verification.md) for the two supported Python jobs, automated accessibility checks and pending manual review.

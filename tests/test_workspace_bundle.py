@@ -17,5 +17,6 @@ class BundleTests(unittest.TestCase):
                 self.assertIsNone(bundle.testzip())
                 self.assertIn("workspace/ui/index.html",bundle.namelist())
                 for name in bundle.namelist():
+                    bundle.read(name).decode("utf-8")
                     self.assertFalse(name.startswith(("logs/","workspace-data/","web/","lab/")))
                     self.assertFalse(name.endswith((".sqlite",".csv","physics.py","server.py")))
