@@ -19,3 +19,23 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:v
 @media(max-width:1150px){.workspace-grid{grid-template-columns:minmax(0,1fr)}.inspect-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}.assurance{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.sidebar{border-right:0;border-bottom:1px solid var(--line);padding:14px 18px}.sidebar nav{display:flex;flex-wrap:wrap;margin:0 0 12px;gap:5px}.sidebar nav a{padding:7px 9px;font-size:.78rem}.sidebar .side-note{display:none}.load-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 0 14px;margin:0}.load-panel h2,.load-panel p,.load-panel .file-label,.load-panel input{grid-column:1/-1}.sidebar>.side-label:last-of-type{display:none}.brand-sub{display:none}.topbar{padding:10px 14px}.top-actions{gap:8px}.heading{display:block}.edition{display:inline-block;margin-top:12px}.assurance>div{padding:12px}.density{margin-left:0}.panel-heading{padding:14px}.inspector .inspect-fields{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){button,a{transition:border-color .12s}}
+
+.comparison{margin:0 0 18px}
+.comparison .panel-heading,.actions,.formats{display:flex;flex-wrap:wrap;gap:10px}
+.compare-body{padding:14px 18px}
+.formats span{font-size:.8rem;font-weight:650;color:var(--ink);background:var(--raised);border-radius:6px;padding:5px 10px}
+#legend p{font-size:.84rem;margin:.5rem 0;overflow-wrap:anywhere}
+#legend p::before{content:"";display:inline-block;width:22px;margin-right:9px;vertical-align:middle;border-top:3px solid var(--accent)}
+#legend p.reference::before{border-top:3px dashed var(--green)}
+#plots:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+figure{margin:0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+figcaption{font-size:.85rem;font-weight:650}
+figure svg{display:block;width:100%;height:auto}
+figure text{fill:var(--muted);font:14px system-ui,sans-serif}
+figure line{stroke:var(--line)}
+figure polyline{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
+figure .reference{stroke:var(--green);stroke-dasharray:6 4}
+figure circle{fill:var(--ink);stroke:var(--bg);stroke-width:1.5}
+#basis{margin:0}
+@media(max-width:1050px){#plots:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.load-panel input,.load-panel button{grid-column:1/-1}.load-panel{grid-template-columns:minmax(0,1fr)}.compare-body{padding:12px}.topbar,.top-actions{flex-wrap:wrap}}

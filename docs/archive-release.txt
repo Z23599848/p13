@@ -5,8 +5,15 @@ This is the read-only educational archive viewer. It has no live simulation,
 flight-control capability, external dependencies, or network connection.
 
 Extract the verified ZIP into a new directory. Open index.html in a modern
-browser. Select Synthetic demo or a local p13 dashboard CSV export. The file
-is processed in browser memory, and Clear recording clears the current view.
+browser. Select Synthetic demo, a P13 CSV, a PX4 .ulg or an ArduPilot .bin.
+CSV is capped at 1 MiB and binary logs at 32 MiB. Up to 6,000 usable
+samples per recording. Select Set reference before opening a second file.
+Clear all recordings removes both data sets. Only primary GPS samples
+with a reported fix code of 3 or higher and usable speed are displayed.
+Time is relative to the first retained GPS sample. Speed, altitude datum
+and fix codes can differ between sources. No location is plotted.
+The viewer handles a subset of recording formats and cannot establish
+that a file is complete, authentic or safe for operational use.
 
 If local file restrictions prevent scripts from loading, use a trusted local
 static-file server configured for the extracted directory and loopback only.

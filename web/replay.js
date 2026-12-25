@@ -50,11 +50,77 @@ function initialise() {
     const el = id => document.getElementById(id);
     let records = [], index = 0, generation = 0, selected = null;
     let source = "None", bytes = null, quality = "Awaiting data";
+    let reference = null, warning = "";
+    const svgNS = "http://www.w3.org/2000/svg";
+    function mark(parent, tag, attrs, text) {
+        const node = document.createElementNS(svgNS,tag);
+        for (const [name,value] of Object.entries(attrs)) node.setAttribute(name,String(value));
+        if (text !== undefined) node.textContent = text;
+        parent.append(node);
+        return node;
+    }
+    function compact(n) {
+        return Math.abs(n) >= 10000 || (n && Math.abs(n)<0.01) ? n.toExponential(1) : String(+n.toFixed(3));
+    }
+    function plot() {
+        const traces = [];
+        if (reference) traces.push({...reference,kind:"reference"});
+        if (records.length && records !== reference?.records) traces.push({records,source,kind:"active",warning});
+        el("pin").disabled = !records.length || records === reference?.records;
+        el("unpin").hidden = !reference;
+        el("plots").hidden = el("basis").hidden = !traces.length;
+        el("legend").replaceChildren();
+        let span = 0;
+        for (const trace of traces) {
+            const samples = trace.records;
+            const duration = samples.at(-1).time - samples[0].time;
+            span = Math.max(span,duration);
+            const line = document.createElement("p");
+            line.className = trace.kind;
+            line.textContent = (trace.kind==="reference" ? "Reference" : "Active") +
+                " / " + trace.source + " / " + samples.length + " samples / " + compact(duration) + " s" +
+                (trace.warning ? " / " + trace.warning : "");
+            el("legend").append(line);
+        }
+        for (const key of ["altitude","speed"]) {
+            const svg = el(key);
+            svg.replaceChildren();
+            if (!traces.length) continue;
+            let low=Infinity, high=-Infinity;
+            for (const t of traces) for (const row of t.records) {
+                low=Math.min(low,row[key]); high=Math.max(high,row[key]);
+            }
+            // Scale before subtraction to avoid overflow for extreme finite CSV values.
+            const scale=Math.max(Math.abs(low),Math.abs(high),1);
+            const range=high/scale-low/scale;
+            const y=v=>range ? 119-100*(v/scale-low/scale)/range : 69;
+            const x=t=>72+(span ? t/span*376 : 0);
+            for (const n of new Set([high,low])) {
+                mark(svg,"line",{x1:72,y1:y(n),x2:448,y2:y(n)});
+                mark(svg,"text",{x:65,y:y(n)+5,"text-anchor":"end"},compact(n));
+            }
+            mark(svg,"text",{x:72,y:145},"0 s");
+            if (span) mark(svg,"text",{x:448,y:145,"text-anchor":"end"},compact(span)+" s");
+            for (const t of traces) {
+                const rows=t.records;
+                const pos=r=>[x(r.time-rows[0].time),y(r[key])];
+                const points=rows.map(r=>pos(r).map(v=>v.toFixed(2)).join(",")).join(" ");
+                mark(svg,"polyline",{points,class:t.kind});
+                if (rows.length === 1 || (t.records===records && selected !== null)) {
+                    const [cx,cy]=pos(rows[t.records===records ? selected ?? 0 : 0]);
+                    mark(svg,"circle",{cx,cy,r:4});
+                }
+            }
+            svg.setAttribute("aria-label",key+" from "+compact(low)+" to "+compact(high)+
+                (key==="speed" ? " metres per second" : " metres") + " over " + compact(span)+" seconds");
+        }
+    }
     function notice(text, state="info") {
         el("notice").textContent = text;
         el("notice").dataset.state = state;
     }
     function inspect() {
+        plot();
         const sample = selected === null ? null : records[selected];
         el("selection").textContent = sample ? "Original record " + (selected + 1) + " of " + records.length : "No sample selected.";
         for (const [id,value] of [
@@ -107,16 +173,26 @@ function initialise() {
         inspect();
     }
     function reset() {
-        records=[]; index=0; selected=null; bytes=null; source="None"; quality="Awaiting data";
+        warning=""; records=[]; index=0; selected=null; bytes=null; source="None"; quality="Awaiting data";
         el("jump").value = "";
     }
-    function load(text, label, size) {
+    function load(input, label, size) {
         reset();
         source = label; bytes = size;
         try {
-            records = parseArchive(text);
-            quality = "Format valid";
-            notice(label + ": CSV structure accepted. Physical accuracy is not established.", "valid");
+            const binary = input instanceof Uint8Array;
+            if (binary || input.startsWith(ControllerLogs.header)) {
+                const log = binary ? ControllerLogs.parse(input) : ControllerLogs.converted(input);
+                records = log.records;
+                source = log.source + (binary ? "" : " CSV");
+                warning = [log.skipped ? log.skipped + " GPS samples excluded." : "",log.warning].filter(Boolean).join(" ");
+                quality = warning ? "With exclusions" : "GPS decoded";
+                notice(source + " / elapsed time from first usable GPS record. " + warning,"valid");
+            } else {
+                records = parseArchive(input);
+                quality = "Format valid";
+                notice(label + ": CSV structure accepted. Physical accuracy is not established.", "valid");
+            }
         } catch (error) {
             quality = "Rejected";
             notice(error instanceof Error ? error.message : "Invalid recording.", "error");
@@ -129,14 +205,17 @@ function initialise() {
         reset(); render();
         if (!file) { notice("No recording loaded."); return; }
         source = "Local file"; bytes = file.size;
-        if (file.size > MAX_BYTES) {
+        const binary = /\.(ulg|bin)$/i.test(file.name);
+        if (file.size > (binary ? ControllerLogs.MAX_BYTES : MAX_BYTES)) {
             quality = "Rejected"; render();
             notice("Recording exceeds the supported size.", "error"); return;
         }
         quality = "Reading"; render(); notice("Reading local recording…");
         try {
-            const text = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-            if (ticket === generation) load(text, "Local file", file.size);
+            const buffer = await file.arrayBuffer();
+            if (ticket !== generation) return;
+            const input = binary ? new Uint8Array(buffer) : new TextDecoder("utf-8",{fatal:true}).decode(buffer);
+            load(input, "P13 CSV", file.size);
         } catch (_) {
             if (ticket === generation) {
                 quality = "Rejected"; render(); notice("Unable to read a valid UTF-8 recording.", "error");
@@ -147,8 +226,20 @@ function initialise() {
         ++generation; el("file").value = "";
         load(DEMO, "Synthetic demo", new TextEncoder().encode(DEMO).length);
     });
+    el("pin").addEventListener("click", () => {
+        if (!records.length) return;
+        reference = {records,source,warning};
+        el("file").value = "";
+        plot();
+        notice("Reference set. Open a second recording to compare.","valid");
+    });
+    el("unpin").addEventListener("click", () => {
+        reference = null;
+        plot();
+        notice("Reference removed.");
+    });
     el("clear").addEventListener("click", () => {
-        ++generation; el("file").value = ""; reset(); render(); notice("No recording loaded.");
+        ++generation; reference=null; el("file").value = ""; reset(); render(); notice("No recording loaded.");
     });
     el("rows").addEventListener("click", event => {
         const button = event.target.closest("button[data-sample]");

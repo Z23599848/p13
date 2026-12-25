@@ -105,3 +105,31 @@ test("idle timeout clears the dashboard and permits an extension",async ({page})
   await expect(page.locator("#total")).toBeEmpty();
   await expect(page.locator("#access")).toBeEmpty();
 });
+
+test("PX4 and ArduPilot comparison stays local and clears both sources",async ({page})=>{
+  const {ulog,dataflash}=require("../tests/controller-fixtures.cjs");
+  const external=[];
+  page.on("request",r=>{ if (!r.url().startsWith("file:")) external.push(r.url()); });
+  await page.goto(pathToFileURL(resolve("../web/replay.html")).href);
+  const open=(name,buffer)=>page.locator("#file").setInputFiles({name,mimeType:"application/octet-stream",buffer});
+  await open("small.ulg",ulog());
+  await expect(page.locator("#source")).toHaveText("PX4");
+  await page.locator("#pin").click();
+  await open("sample.BIN",dataflash());
+  await expect(page.locator("#legend")).toContainText("Active / ArduPilot");
+  await expect(page.locator("#legend")).toContainText("Reference / PX4");
+  await expect(page.locator("#plots polyline")).toHaveCount(4);
+  await page.getByRole("button",{name:"Inspect sample 2"}).click();
+  await expect(page.locator("#detail-alt")).toHaveText("44.6");
+  await expect(page.locator("#detail-phase")).toHaveText("Fix 3");
+  await audit(page);
+  await open("invalid.ulg",Buffer.from("bad"));
+  await expect(page.locator("#quality")).toHaveText("Rejected");
+  await expect(page.locator("#rows tr")).toHaveCount(0);
+  await expect(page.locator("#legend")).toContainText("Reference / PX4");
+  await page.locator("#clear").click();
+  await expect(page.locator("#plots")).toBeHidden();
+  await expect(page.locator("#legend")).toBeEmpty();
+  await expect(page.locator("#plots polyline")).toHaveCount(0);
+  expect(external).toEqual([]);
+});
