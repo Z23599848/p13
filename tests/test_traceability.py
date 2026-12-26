@@ -11,7 +11,7 @@ class TraceabilityTests(unittest.TestCase):
     def test_actual_registry(self):
         report = validate(ROOT, self.manifest)
         self.assertEqual(report["status"], "references_valid")
-        self.assertEqual(report["requirements"], 13)
+        self.assertEqual(report["requirements"], 17)
         self.assertEqual(report["counts"]["blocked"], 1)
         self.assertEqual(report["counts"]["manual_pending"], 3)
 

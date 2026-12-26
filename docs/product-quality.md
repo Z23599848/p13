@@ -13,8 +13,8 @@ with any external standard.
 | SW-04 | Local read-only archive, no uploads or command channel | replay.html CSP, replay.js inspection, server header test | CI plus browser review |
 | SW-05 | Strict bounded CSV parsing, malformed input rejected | tests/replay.test.cjs | CI |
 | SW-06 | Bound the rendered archive to 50 rows, preserve order | pageFor tests | CI plus browser review |
-| SW-07 | Keyboard and screen-reader access, responsive layout | semantic controls and manual checks | manual verification pending |
-| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | CI inventory; lockfiles, formal SBOM and licence audit pending |
+| SW-07 | Keyboard and screen-reader access, responsive layout | Chrome/Firefox viewport, keyboard and axe tests | human screen-reader review pending |
+| SW-08 | Dependencies, reproducible release and licence inventory | pinned CI actions, requirements, dependency inventory and reproducible archive artifacts | hash locks and CI inventory, CycloneDX and advisory checks; redistribution review pending |
 | SW-09 | Deployment security and operations | SECURITY.md and threat review | external deployment not approved |
 | MODEL-01 | Independent physical model validation | specialist validation evidence | blocked; no operational use |
 
@@ -51,8 +51,8 @@ certification. The service and isolated browser were stopped after the test.
 
 ## Executable traceability and portable release
 
-The machine-readable registry in requirements.json links seven automated
-requirements to named Python and Node tests, explicitly records two
+The machine-readable registry in requirements.json links thirteen automated
+requirements to named Python and Node tests, explicitly records three
 manual review gates and one blocked model gate. Run python -m
 tools.traceability to check the references. This is not test execution,
 coverage or evidence of certification. The CI matrix performs the tests
@@ -89,3 +89,5 @@ See [UI design and browser smoke evidence](ui-design.md) for the redesigned arch
 ## Workspace isolation preview
 
 See [workspace architecture and validation](workspace.md). Tenant isolation is tested at the application layer; independent review, production tenancy, identity management and deployment gates remain open. The portable archive package does not include the workspace service.
+
+See [browser evidence and dependency scope](verification.md) for the two supported Python jobs, automated accessibility checks and pending manual review.
