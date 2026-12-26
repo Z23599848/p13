@@ -1,5 +1,6 @@
 """Local-only, bounded WebSocket service for the educational p13 simulator."""
 import asyncio
+from collections import deque
 import logging
 import math
 from contextlib import suppress
@@ -16,6 +17,7 @@ from physics import Phase, RocketSimulation, SimulationModelError
 ROOT = Path(__file__).resolve().parent
 MAX_ACTIVE = 2
 MAX_STEPS = 12_000
+MAX_HISTORY_FRAMES = 256
 INITIAL_TIMEOUT = 30
 FRAME_INTERVAL = 0.05
 STEPS_PER_FRAME = 2
@@ -52,14 +54,63 @@ async def health():
             "model_validation": "not_validated"}
 
 
+def _is_finite_real(value):
+    return type(value) is not bool and isinstance(value, (int, float)) and math.isfinite(float(value))
+
+
 def finite_telemetry(data):
+    """Validate telemetry fields and return a strictly finite, JSON-safe copy."""
+    if not isinstance(data, dict):
+        raise ValueError("Telemetry payload must be a mapping.")
+    sanitized = {}
     for name in ("time", "lat", "lon", "alt", "velocity"):
-        if not math.isfinite(data[name]):
+        if name not in data or not _is_finite_real(data[name]):
             raise ValueError("Non-finite simulation telemetry.")
-    q = data["quaternion"]
-    if len(q) != 4 or not all(math.isfinite(x) for x in q):
+        sanitized[name] = float(data[name])
+    q = data.get("quaternion")
+    if not isinstance(q, (list, tuple)) or len(q) != 4:
         raise ValueError("Invalid orientation telemetry.")
-    return data
+    quat = []
+    for x in q:
+        if not _is_finite_real(x):
+            raise ValueError("Invalid orientation telemetry.")
+        quat.append(float(x))
+    q_norm_sq = sum(x * x for x in quat)
+    if not math.isfinite(q_norm_sq) or q_norm_sq <= 1e-12 or abs(math.sqrt(q_norm_sq) - 1.0) > 1e-2:
+        raise ValueError("Invalid orientation quaternion norm.")
+    sanitized["quaternion"] = quat
+    if "phase" in data:
+        if not isinstance(data["phase"], str):
+            raise ValueError("Invalid simulation phase telemetry.")
+        sanitized["phase"] = data["phase"]
+    return sanitized
+
+
+class BoundedTelemetryBuffer:
+    """Bounded FIFO ring buffer keeping only validated finite telemetry frames."""
+
+    def __init__(self, maxlen=MAX_HISTORY_FRAMES):
+        if type(maxlen) is not int or maxlen <= 0:
+            raise ValueError("maxlen must be a positive integer.")
+        self._frames = deque(maxlen=maxlen)
+
+    @property
+    def maxlen(self):
+        return self._frames.maxlen
+
+    def __len__(self):
+        return len(self._frames)
+
+    def append(self, frame):
+        sanitized = finite_telemetry(frame)
+        self._frames.append(sanitized)
+        return sanitized
+
+    def snapshot(self):
+        return list(self._frames)
+
+    def clear(self):
+        self._frames.clear()
 
 
 async def finish(websocket, status, message):
@@ -84,6 +135,7 @@ async def websocket_endpoint(websocket: WebSocket):
     active += 1
     sim = None
     receiver = None
+    history = BoundedTelemetryBuffer(maxlen=MAX_HISTORY_FRAMES)
     try:
         raw = await asyncio.wait_for(websocket.receive_text(), INITIAL_TIMEOUT)
         config = parse_config(raw)
@@ -105,7 +157,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     break
                 telemetry = sim.step()
                 steps += 1
-            await websocket.send_json({"type": "telemetry", **finite_telemetry(telemetry)})
+            safe_frame = history.append(telemetry)
+            await websocket.send_json({"type": "telemetry", **safe_frame})
             if sim.current_phase == Phase.LANDED:
                 break
             await asyncio.wait({receiver}, timeout=FRAME_INTERVAL)
@@ -130,17 +183,20 @@ async def websocket_endpoint(websocket: WebSocket):
         with suppress(WebSocketDisconnect, RuntimeError, OSError):
             await finish(websocket, "error", "Simulation failed. See local server logs.")
     finally:
-        if receiver is not None:
-            receiver.cancel()
-            with suppress(asyncio.CancelledError, Exception):
-                await receiver
         try:
-            if sim is not None:
-                sim.close()
+            if receiver is not None:
+                receiver.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await receiver
         finally:
-            active -= 1
-            with suppress(WebSocketDisconnect, RuntimeError, OSError):
-                await websocket.close()
+            history.clear()
+            try:
+                if sim is not None:
+                    sim.close()
+            finally:
+                active = max(0, active - 1)
+                with suppress(WebSocketDisconnect, RuntimeError, OSError):
+                    await websocket.close()
 
 
 if __name__ == "__main__":

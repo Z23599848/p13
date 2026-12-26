@@ -1,3 +1,4 @@
+import math
 import numpy as np
 import time
 import uuid
@@ -31,28 +32,87 @@ MAX_GIMBAL = 0.15      # radians
 def clip(val, min_val, max_val):
     return max(min(val, max_val), min_val)
 
+def safe_normalize(vec, fallback=None, eps=1e-12):
+    """Return a unit vector, avoiding division by zero on degenerate inputs."""
+    arr = np.asarray(vec, dtype=float)
+    if arr.ndim != 1 or not np.all(np.isfinite(arr)):
+        if fallback is not None:
+            return safe_normalize(fallback, eps=eps)
+        raise SimulationModelError("Non-finite vector cannot be normalized.")
+    norm = float(np.linalg.norm(arr))
+    if not math.isfinite(norm) or norm <= eps:
+        if fallback is not None:
+            return safe_normalize(fallback, eps=eps)
+        raise SimulationModelError("Zero-norm vector cannot be normalized.")
+    return arr / norm
+
+def normalize_quaternion(q, eps=1e-12):
+    """Preserve quaternion unit norm; fall back to identity on zero-norm edge case."""
+    arr = np.asarray(q, dtype=float)
+    if arr.shape != (4,) or not np.all(np.isfinite(arr)):
+        raise SimulationModelError("Orientation quaternion must be 4 finite values.")
+    norm = float(np.linalg.norm(arr))
+    if not math.isfinite(norm) or norm <= eps:
+        return np.array([0.0, 0.0, 0.0, 1.0], dtype=float)
+    return arr / norm
+
+def interpolate_ground_impact(prev_pos, prev_vel, curr_pos, curr_vel, t_prev, step_dt, surface_radius=R_EARTH):
+    """Clamp position onto a spherical surface and linearly interpolate crossing state."""
+    p0 = np.asarray(prev_pos, dtype=float)
+    v0 = np.asarray(prev_vel, dtype=float)
+    p1 = np.asarray(curr_pos, dtype=float)
+    v1 = np.asarray(curr_vel, dtype=float)
+    if not (np.all(np.isfinite(p0)) and np.all(np.isfinite(v0))
+            and np.all(np.isfinite(p1)) and np.all(np.isfinite(v1))
+            and math.isfinite(t_prev) and math.isfinite(step_dt)
+            and math.isfinite(surface_radius) and surface_radius > 0.0):
+        raise SimulationModelError("Non-finite ground-impact state.")
+    r0 = float(np.linalg.norm(p0))
+    r1 = float(np.linalg.norm(p1))
+    denom = r1 - r0
+    if r0 >= surface_radius and r1 < surface_radius and abs(denom) > 1e-12:
+        alpha = clip((surface_radius - r0) / denom, 0.0, 1.0)
+    else:
+        alpha = 1.0 if r1 < surface_radius else 0.0
+    interp_pos = p0 + alpha * (p1 - p0)
+    interp_vel = v0 + alpha * (v1 - v0)
+    normal = safe_normalize(interp_pos, fallback=safe_normalize(p0, fallback=np.array([1.0, 0.0, 0.0])))
+    clamped_pos = normal * surface_radius
+    return float(t_prev + alpha * step_dt), clamped_pos, interp_vel, float(surface_radius - R_EARTH)
+
 def latlon_to_ecef(lat_deg, lon_deg, alt=0.0):
+    if not (math.isfinite(lat_deg) and math.isfinite(lon_deg) and math.isfinite(alt)):
+        raise ValueError("Latitude, longitude, and altitude must be finite.")
     lat = np.radians(lat_deg)
     lon = np.radians(lon_deg)
-    r = R_EARTH + alt
+    r = max(0.0, R_EARTH + alt)
     x = r * np.cos(lat) * np.cos(lon)
     y = r * np.cos(lat) * np.sin(lon)
     z = r * np.sin(lat)
-    return np.array([x, y, z])
+    return np.array([x, y, z], dtype=float)
 
 def ecef_to_latlon(pos):
-    r = np.linalg.norm(pos)
-    if r == 0: return 0, 0, 0
-    lat = np.arcsin(pos[2] / r)
-    lon = np.arctan2(pos[1], pos[0])
+    arr = np.asarray(pos, dtype=float)
+    if arr.shape != (3,) or not np.all(np.isfinite(arr)):
+        raise SimulationModelError("Position vector must contain 3 finite values.")
+    r = float(np.linalg.norm(arr))
+    if r == 0.0:
+        return 0.0, 0.0, 0.0
+    sin_lat = clip(float(arr[2] / r), -1.0, 1.0)
+    lat = math.asin(sin_lat)
+    lon = math.atan2(float(arr[1]), float(arr[0]))
     alt = r - R_EARTH
-    return np.degrees(lat), np.degrees(lon), alt
+    return float(np.degrees(lat)), float(np.degrees(lon)), float(alt)
 
 def get_gravity(pos):
-    r_mag = np.linalg.norm(pos)
-    if r_mag < 1.0: return np.zeros(3)
+    arr = np.asarray(pos, dtype=float)
+    if arr.shape != (3,) or not np.all(np.isfinite(arr)):
+        raise SimulationModelError("Position vector must contain 3 finite values.")
+    r_mag = float(np.linalg.norm(arr))
+    if r_mag < 1.0:
+        return np.zeros(3)
     g_mag = G * M_EARTH / (r_mag**2)
-    return -g_mag * (pos / r_mag)
+    return -g_mag * (arr / r_mag)
 
 class Phase:
     ASCENT = 0
@@ -84,7 +144,7 @@ class RocketSimulation:
         self.pos = np.copy(self.pos_launch)
         self.vel = np.zeros(3)
         self.w_world = np.zeros(3)
-        self.body_y_world = self.pos / np.linalg.norm(self.pos)
+        self.body_y_world = safe_normalize(self.pos, fallback=np.array([1.0, 0.0, 0.0]))
         self.mass = START_MASS
         
         # Build initial rotation matrix where Y points UP
@@ -171,8 +231,13 @@ class RocketSimulation:
             return self._get_telemetry()
 
         # Altitude and up vector
-        alt = np.linalg.norm(self.pos) - R_EARTH
-        global_up = self.pos / np.linalg.norm(self.pos)
+        r_norm = float(np.linalg.norm(self.pos))
+        if not math.isfinite(r_norm) or r_norm <= 1e-9:
+            raise SimulationModelError("Invalid vehicle position radius.")
+        alt = r_norm - R_EARTH
+        global_up = self.pos / r_norm
+        prev_pos = np.copy(self.pos)
+        prev_vel = np.copy(self.vel)
         
         thrust = 0.0
         target_att = global_up
@@ -201,7 +266,7 @@ class RocketSimulation:
                 tilt_angle = 0.0 # Clear tower vertically
                 
             target_att = global_up * np.cos(tilt_angle) + horizontal_dir_to_target * np.sin(tilt_angle)
-            target_att = target_att / np.linalg.norm(target_att)
+            target_att = safe_normalize(target_att, fallback=global_up)
             thrust = MAX_THRUST
             
             if dist_to_target < 20000.0 or alt > self.config['payload_alt'] or self.t > 300.0:
@@ -265,15 +330,19 @@ class RocketSimulation:
                 
             # Combine Vertical Up with Horizontal Correction, capped at 15 degrees tilt
             target_att = global_up + horiz_corr
-            target_att = target_att / np.linalg.norm(target_att)
+            target_att = safe_normalize(target_att, fallback=global_up)
             
             # Magnitude check for tilt (limit to 15 degrees / 0.26 rad)
             max_tilt = 0.26
             dot_up = np.dot(target_att, global_up)
             if dot_up < np.cos(max_tilt):
                 side = target_att - dot_up * global_up
-                side = side / np.linalg.norm(side)
-                target_att = global_up * np.cos(max_tilt) + side * np.sin(max_tilt)
+                side_norm = float(np.linalg.norm(side))
+                if side_norm > 1e-9:
+                    side = side / side_norm
+                    target_att = global_up * np.cos(max_tilt) + side * np.sin(max_tilt)
+                else:
+                    target_att = global_up
 
             if alt < length/2 + 5.0 and np.linalg.norm(self.vel) < 5.0:
                 self.current_phase = Phase.LANDED
@@ -320,7 +389,7 @@ class RocketSimulation:
         force_gravity = self.mass * get_gravity(self.pos)
         force_thrust = (self.body_y_world * thrust) + f_perp
         
-        density = 1.225 * np.exp(-alt / 8500.0)
+        density = 1.225 * math.exp(max(-max(alt, 0.0) / 8500.0, -700.0))
         drag_coeff = 0.5 
         force_drag = -0.5 * density * np.linalg.norm(self.vel) * self.vel * drag_coeff * (np.pi * radius**2)
         
@@ -329,12 +398,16 @@ class RocketSimulation:
         accel = total_force / self.mass
         self.vel += accel * dt
         self.pos += self.vel * dt
+        if not (np.all(np.isfinite(accel)) and np.all(np.isfinite(self.vel)) and np.all(np.isfinite(self.pos))):
+            raise SimulationModelError("Non-finite translational state produced during integration.")
         
         # Proper Inertia Tensor Math for Angular Acceleration
         I_body_inv = np.diag([1.0/I_xx_val, 1.0/I_yy_val, 1.0/I_zz_val])
         I_world_inv = self.R_world_body @ I_body_inv @ self.R_world_body.T
         alpha_world = I_world_inv @ torque_applied
         self.w_world += alpha_world * dt
+        if not np.all(np.isfinite(self.w_world)):
+            raise SimulationModelError("Non-finite angular velocity produced during integration.")
         
         # Mass depletion
         if thrust > 0:
@@ -351,15 +424,31 @@ class RocketSimulation:
                           [-w_axis[1], w_axis[0], 0]])
             R = np.eye(3) + np.sin(theta) * K + (1 - np.cos(theta)) * np.dot(K, K)
             self.R_world_body = np.dot(R, self.R_world_body)
-            # Re-orthogonalize
+            # Re-orthogonalize onto SO(3) (preserve det = +1)
             u, _, vh = np.linalg.svd(self.R_world_body)
-            self.R_world_body = np.dot(u, vh)
-            self.body_y_world = self.R_world_body[:, 1]
+            r_ortho = np.dot(u, vh)
+            if np.linalg.det(r_ortho) < 0.0:
+                u[:, -1] *= -1.0
+                r_ortho = np.dot(u, vh)
+            self.R_world_body = r_ortho
+            self.body_y_world = safe_normalize(self.R_world_body[:, 1], fallback=global_up)
+
+        # Ground-impact detection, linear crossing interpolation, and Earth-surface radius clamp
+        surface_radius = R_EARTH + length / 2.0
+        post_alt = float(np.linalg.norm(self.pos)) - R_EARTH
+        impact_event = False
+        if post_alt < length / 2.0 - 1.0 and self.current_phase != Phase.LANDED and self.t > 1.0:
+            _, clamped_pos, impact_vel, _ = interpolate_ground_impact(
+                prev_pos, prev_vel, self.pos, self.vel, self.t, dt, surface_radius=surface_radius
+            )
+            self.pos = clamped_pos
+            self.vel = impact_vel
+            impact_event = True
 
         # --- Handle Logging ---
         lat, lon, log_alt = ecef_to_latlon(self.pos)
         rot = self.display_orientation()
-        q = rot.as_quat() # [x, y, z, w]
+        q = normalize_quaternion(rot.as_quat()) # [x, y, z, w]
         
         # 1. Write Flight State
         self.state_writer.writerow([
@@ -384,7 +473,7 @@ class RocketSimulation:
         self.state_file.flush()
         self.telemetry_file.flush()
 
-        if alt < length/2.0 - 1.0 and self.current_phase != Phase.LANDED and self.t > 1.0:
+        if impact_event:
             self.current_phase = Phase.LANDED
             self.vel *= 0.0
             
@@ -409,17 +498,21 @@ class RocketSimulation:
 
     def _get_telemetry(self):
         lat, lon, alt = ecef_to_latlon(self.pos)
+        velocity = float(np.linalg.norm(self.vel))
+        t_val = float(round(self.t, 2))
+        if not all(math.isfinite(x) for x in (t_val, lat, lon, alt, velocity)):
+            raise SimulationModelError("Non-finite telemetry produced.")
         
         # Scipy quaternion format is [x, y, z, w]
         rot = self.display_orientation()
-        quat = rot.as_quat().tolist()
+        quat = normalize_quaternion(rot.as_quat()).tolist()
         
         return {
-            "time": round(self.t, 2),
+            "time": t_val,
             "lat": lat,
             "lon": lon,
             "alt": alt,
-            "velocity": float(np.linalg.norm(self.vel)),
+            "velocity": velocity,
             "phase": Phase.to_string(self.current_phase),
             "quaternion": quat
         }
