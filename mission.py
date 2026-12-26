@@ -24,11 +24,27 @@ def _unique_object(pairs):
     return result
 
 
+def _reject_nonfinite_constant(token):
+    raise MissionInputError(f"Non-finite JSON constant: {token}.")
+
+
 def parse_config(raw):
-    if not isinstance(raw, str) or len(raw.encode("utf-8")) > MAX_CONFIG_BYTES:
+    if not isinstance(raw, str):
         raise MissionInputError("Mission message is too large.")
     try:
-        data = json.loads(raw, object_pairs_hook=_unique_object)
+        encoded = raw.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise MissionInputError("Invalid mission JSON encoding.") from exc
+    if len(encoded) > MAX_CONFIG_BYTES:
+        raise MissionInputError("Mission message is too large.")
+    try:
+        data = json.loads(
+            raw,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_nonfinite_constant,
+        )
+    except MissionInputError:
+        raise
     except (ValueError, RecursionError) as exc:
         raise MissionInputError("Invalid mission JSON.") from exc
     if not isinstance(data, dict) or set(data) != set(BOUNDS):

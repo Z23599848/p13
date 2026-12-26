@@ -1,3 +1,4 @@
+import math
 import numpy as np
 from vpython import *
 import time
@@ -28,31 +29,54 @@ MAX_GIMBAL = 0.1      # radians
 def clip(val, min_val, max_val):
     return max(min(val, max_val), min_val)
 
+def safe_normalize(vec, fallback=None, eps=1e-12):
+    arr = np.asarray(vec, dtype=float)
+    if arr.ndim != 1 or not np.all(np.isfinite(arr)):
+        if fallback is not None:
+            return safe_normalize(fallback, eps=eps)
+        raise ValueError("Non-finite vector cannot be normalized.")
+    norm = float(np.linalg.norm(arr))
+    if not math.isfinite(norm) or norm <= eps:
+        if fallback is not None:
+            return safe_normalize(fallback, eps=eps)
+        raise ValueError("Zero-norm vector cannot be normalized.")
+    return arr / norm
+
 def latlon_to_ecef(lat_deg, lon_deg, alt=0.0):
     """Convert Lat/Lon/Alt to Earth-Centered Earth-Fixed (ECEF) coordinates."""
+    if not (math.isfinite(lat_deg) and math.isfinite(lon_deg) and math.isfinite(alt)):
+        raise ValueError("Latitude, longitude, and altitude must be finite.")
     lat = np.radians(lat_deg)
     lon = np.radians(lon_deg)
-    r = R_EARTH + alt
+    r = max(0.0, R_EARTH + alt)
     x = r * np.cos(lat) * np.cos(lon)
     y = r * np.cos(lat) * np.sin(lon)
     z = r * np.sin(lat)
-    return np.array([x, y, z])
+    return np.array([x, y, z], dtype=float)
 
 def ecef_to_latlon(pos):
     """Convert ECEF coordinates back to Lat/Lon/Alt."""
-    r = np.linalg.norm(pos)
-    if r == 0: return 0, 0, 0
-    lat = np.arcsin(pos[2] / r)
-    lon = np.arctan2(pos[1], pos[0])
+    arr = np.asarray(pos, dtype=float)
+    if arr.shape != (3,) or not np.all(np.isfinite(arr)):
+        raise ValueError("Position vector must contain 3 finite values.")
+    r = float(np.linalg.norm(arr))
+    if r == 0.0:
+        return 0.0, 0.0, 0.0
+    lat = math.asin(clip(float(arr[2] / r), -1.0, 1.0))
+    lon = math.atan2(float(arr[1]), float(arr[0]))
     alt = r - R_EARTH
-    return np.degrees(lat), np.degrees(lon), alt
+    return float(np.degrees(lat)), float(np.degrees(lon)), float(alt)
 
 def get_gravity(pos):
     """Calculate gravitational force vector at position."""
-    r_mag = np.linalg.norm(pos)
-    if r_mag < 1.0: return np.zeros(3)
+    arr = np.asarray(pos, dtype=float)
+    if arr.shape != (3,) or not np.all(np.isfinite(arr)):
+        raise ValueError("Position vector must contain 3 finite values.")
+    r_mag = float(np.linalg.norm(arr))
+    if r_mag < 1.0:
+        return np.zeros(3)
     g_mag = G * M_EARTH / (r_mag**2)
-    return -g_mag * (pos / r_mag)
+    return -g_mag * (arr / r_mag)
 
 # --- State Machine Enums ---
 class Phase:
@@ -140,7 +164,7 @@ def main():
     w_world = np.zeros(3)
     
     # Body Y axis points "UP" from the center of the earth initially
-    body_y_world = pos / np.linalg.norm(pos)
+    body_y_world = safe_normalize(pos, fallback=np.array([1.0, 0.0, 0.0]))
     
     # --- Vpython Rendering Setup ---
     # Visual scaling factor: to see the rocket next to earth, we draw the earth 1/1000th size
@@ -181,8 +205,12 @@ def main():
         rate(TIME_WARP / dt)
         
         # 1. Sensors
-        alt = np.linalg.norm(pos) - R_EARTH
-        global_up = pos / np.linalg.norm(pos)
+        r_norm = float(np.linalg.norm(pos))
+        if not math.isfinite(r_norm) or r_norm <= 1e-9:
+            print("T+{:.1f}s: Invalid position norm; aborting simulation.".format(t))
+            break
+        alt = r_norm - R_EARTH
+        global_up = pos / r_norm
         
         # 2. State Machine & Guidance logic
         thrust = 0.0
@@ -194,10 +222,12 @@ def main():
             dist_to_target = np.linalg.norm(err_pos)
             
             # Simple gravity turn: pitch towards target vector
-            dir_to_target = err_pos / dist_to_target
-            # Blend "up" and "towards target"
-            target_att = (global_up * 0.5 + dir_to_target * 0.5)
-            target_att = target_att / np.linalg.norm(target_att)
+            if dist_to_target > 1e-6:
+                dir_to_target = err_pos / dist_to_target
+                # Blend "up" and "towards target"
+                target_att = safe_normalize(global_up * 0.5 + dir_to_target * 0.5, fallback=global_up)
+            else:
+                target_att = global_up
             
             # Full thrust
             thrust = MAX_THRUST
@@ -293,8 +323,8 @@ def main():
         force_gravity = mass * get_gravity(pos)
         force_thrust = (body_y_world * thrust) + f_perp
         
-        # Simple atmospheric drag (density drops exponentially)
-        density = 1.225 * np.exp(-alt / 8500.0)
+        # Simple atmospheric drag (density drops exponentially, clamped at sea level)
+        density = 1.225 * math.exp(max(-max(alt, 0.0) / 8500.0, -700.0))
         drag_coeff = 0.5
         area = np.pi * radius**2 # Cross sectional roughly
         force_drag = -0.5 * density * np.linalg.norm(vel) * vel * drag_coeff * area
@@ -319,13 +349,18 @@ def main():
                           [w_axis[2], 0, -w_axis[0]],
                           [-w_axis[1], w_axis[0], 0]])
             R = np.eye(3) + np.sin(theta) * K + (1 - np.cos(theta)) * np.dot(K, K)
-            body_y_world = np.dot(R, body_y_world)
-            body_y_world = body_y_world / np.linalg.norm(body_y_world)
+            body_y_world = safe_normalize(np.dot(R, body_y_world), fallback=global_up)
 
-        # Ensure we don't fall into the earth
-        if alt < length/2.0 - 1.0 and current_phase != Phase.LANDED and t > 1.0:
+        # Ensure we don't fall into the earth (check post-integration altitude and clamp radius)
+        surface_radius = R_EARTH + length / 2.0
+        post_alt = float(np.linalg.norm(pos)) - R_EARTH
+        if post_alt < length / 2.0 - 1.0 and current_phase != Phase.LANDED and t > 1.0:
+            impact_speed = float(np.linalg.norm(vel))
+            surf_dir = safe_normalize(pos, fallback=global_up)
+            pos = surf_dir * surface_radius
+            vel = np.zeros(3)
             # Crash
-            print(f"T+{t:.1f}s: CRITICAL IMPACT! Altitude: {alt:.1f}m, Vel: {np.linalg.norm(vel):.1f}m/s")
+            print(f"T+{t:.1f}s: CRITICAL IMPACT! Altitude: {post_alt:.1f}m, Vel: {impact_speed:.1f}m/s")
             current_phase = Phase.LANDED
 
         # --- Vpython Updates ---
@@ -334,8 +369,8 @@ def main():
         
         if current_phase == Phase.LANDED:
             # Snap to surface for visual clean up
-            surf_dir = pos / np.linalg.norm(pos)
-            vis_pos = (surf_dir * (R_EARTH + length/2)) * VIS_SCALE
+            surf_dir = safe_normalize(pos, fallback=global_up)
+            vis_pos = (surf_dir * surface_radius) * VIS_SCALE
             body_y_world = surf_dir
         
         stick.pos = vec(vis_pos[0], vis_pos[1], vis_pos[2]) - vec(body_y_world[0], body_y_world[1], body_y_world[2]) * (ROCKET_VIS_LEN/2)
